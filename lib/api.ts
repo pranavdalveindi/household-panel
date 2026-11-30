@@ -269,6 +269,36 @@ export const api = {
   getPanelDemographics: () => apiFetch('/api/panel/demographics'),
   getPanelViewership: (window: string = '24h', refresh: boolean = false) =>
     apiFetch(`/api/panel/viewership?window=${encodeURIComponent(window)}${refresh ? '&refresh=true' : ''}`),
+  getPanelPayments: () => apiFetch('/api/panel/payments'),
+  updatePanelPayment: (
+    id: string,
+    payload: {
+      incentive?: number | null
+      one_time_bonus?: number | null
+      quarterly_performance?: number | null
+    }
+  ) =>
+    apiFetch(`/api/panel/payments/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  getPaymentHhids: () => apiFetch('/api/panel/payments/hhids'),
+  getIncentivePayments: (hhid: string, year?: number) =>
+    apiFetch(
+      `/api/panel/incentives?hhid=${encodeURIComponent(hhid)}${
+        year !== undefined ? `&year=${encodeURIComponent(String(year))}` : ''
+      }`
+    ),
+  upsertIncentivePayment: (payload: {
+    hhid: string
+    year: number
+    month: string
+    amount: number | null
+  }) =>
+    apiFetch('/api/panel/incentives', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 }
 
 export interface ViewershipMember {

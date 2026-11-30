@@ -17,6 +17,7 @@ import {
   BellRing,
   Tv,
   UserCog,
+  CreditCard,
 } from "lucide-react";
 
 import { api } from "@/lib/api";
@@ -197,6 +198,17 @@ export function AppSidebar({
                 >
                   <Tv />
                   <span>Viewership</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  render={<Link href="/dashboard/panel/payments" />}
+                  isActive={pathname.startsWith("/dashboard/panel/payments")}
+                  tooltip="Household Payments"
+                >
+                  <CreditCard />
+                  <span>Household Payments</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
 

@@ -44,10 +44,12 @@ import {
   GraduationCap,
   Maximize2,
   Minimize2,
+  FileSpreadsheet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
+import type ExcelJS from "exceljs";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -2544,6 +2546,7 @@ function TargetQuotaTable({
   const [isExtended, setIsExtended] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [copied, setCopied] = useState(false);
+  const [isExportingExcel, setIsExportingExcel] = useState(false);
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortDesc, setSortDesc] = useState<boolean>(true);
   const [hoveredCell, setHoveredCell] = useState<{
@@ -2574,9 +2577,9 @@ function TargetQuotaTable({
     r.region_name.toLowerCase().includes(searchQuery.toLowerCase().trim())
   );
 
-  // Sort rows if sortKey is set
+  // Sort rows if sortKey is set, defaulting to inverse alphabetical order (Z to A)
   const sortedRows = [...filteredRows].sort((a, b) => {
-    if (!sortKey) return 0;
+    if (!sortKey) return b.region_name.localeCompare(a.region_name);
     if (sortKey === "region_name") {
       const cmp = a.region_name.localeCompare(b.region_name);
       return sortDesc ? -cmp : cmp;
@@ -3163,6 +3166,7 @@ function InstalledHouseholdsTable({
   const [isExtended, setIsExtended] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [copied, setCopied] = useState(false);
+  const [isExportingExcel, setIsExportingExcel] = useState(false);
   const [sortKey, setSortKey] = useState<string | null>(null);
 
   // ── Matrix View & Slot Filter State ──────────────────────────────────────────
@@ -3236,9 +3240,9 @@ function InstalledHouseholdsTable({
     return rowMatchesSlotFilter(r);
   });
 
-  // Sort rows if sortKey is set
+  // Sort rows if sortKey is set, defaulting to inverse alphabetical order (Z to A)
   const sortedRows = [...filteredRows].sort((a, b) => {
-    if (!sortKey) return 0;
+    if (!sortKey) return b.region_name.localeCompare(a.region_name);
     if (sortKey === "region_name") {
       const cmp = a.region_name.localeCompare(b.region_name);
       return sortDesc ? -cmp : cmp;
@@ -3734,6 +3738,809 @@ function InstalledHouseholdsTable({
     document.body.removeChild(link);
   };
 
+  // Export styled Excel spreadsheet matching the website's exact layout and color palette
+  const handleExportExcel = async () => {
+    try {
+      setIsExportingExcel(true);
+      const ExcelJS = (await import("exceljs")).default;
+      const workbook = new ExcelJS.Workbook();
+      workbook.creator = "Household Panel";
+      workbook.created = new Date();
+
+      const sheetName =
+        matrixView === "target"
+          ? "Target Quota"
+          : matrixView === "fulfillment"
+          ? "Fulfillment %"
+          : "Regional Matrix";
+
+      const isTriplet = matrixView === "installed_shortfall";
+      const totalCols = isTriplet ? 49 : 17;
+
+      const worksheet = workbook.addWorksheet(sheetName, {
+        views: [{ showGridLines: true, state: "frozen", ySplit: isTriplet ? 4 : 3, xSplit: 1 }],
+      });
+
+      const thinBorder: Partial<ExcelJS.Borders> = {
+        top: { style: "thin", color: { argb: "FFCBD5E1" } },
+        bottom: { style: "thin", color: { argb: "FFCBD5E1" } },
+        left: { style: "thin", color: { argb: "FFCBD5E1" } },
+        right: { style: "thin", color: { argb: "FFCBD5E1" } },
+      };
+
+      const totalBorder: Partial<ExcelJS.Borders> = {
+        top: { style: "double", color: { argb: "FF475569" } },
+        bottom: { style: "medium", color: { argb: "FF334155" } },
+        left: { style: "thin", color: { argb: "FFCBD5E1" } },
+        right: { style: "thin", color: { argb: "FFCBD5E1" } },
+      };
+
+      const setCellStyle = (
+        cell: ExcelJS.Cell,
+        style: {
+          fill?: string;
+          font?: Partial<ExcelJS.Font>;
+          alignment?: Partial<ExcelJS.Alignment>;
+          border?: Partial<ExcelJS.Borders>;
+        }
+      ) => {
+        if (style.fill) {
+          cell.fill = {
+            type: "pattern",
+            pattern: "solid",
+            fgColor: { argb: style.fill },
+          };
+        }
+        if (style.font) {
+          cell.font = { name: "Segoe UI", ...style.font };
+        }
+        if (style.alignment) {
+          cell.alignment = style.alignment;
+        }
+        cell.border = style.border || thinBorder;
+      };
+
+      const styleRange = (
+        top: number,
+        left: number,
+        bottom: number,
+        right: number,
+        style: {
+          fill?: string;
+          font?: Partial<ExcelJS.Font>;
+          alignment?: Partial<ExcelJS.Alignment>;
+          border?: Partial<ExcelJS.Borders>;
+        }
+      ) => {
+        for (let r = top; r <= bottom; r++) {
+          for (let c = left; c <= right; c++) {
+            setCellStyle(worksheet.getCell(r, c), style);
+          }
+        }
+      };
+
+      // Set column widths
+      worksheet.getColumn(1).width = 24;
+      for (let c = 2; c <= totalCols; c++) {
+        worksheet.getColumn(c).width = isTriplet ? 7.5 : 10;
+      }
+
+      if (isTriplet) {
+        // ── TRIPLET VIEW: INSTALLED & SHORTFALL (49 COLUMNS) ───────────────────────
+
+        // Row 1: Title Banner
+        worksheet.getRow(1).height = 28;
+        worksheet.mergeCells(1, 1, 1, 49);
+        worksheet.getCell(1, 1).value = "Installed Households (Target, Live, Shortfall)";
+        styleRange(1, 1, 1, 49, {
+          fill: "FF4A77BB",
+          font: { bold: true, size: 12, color: { argb: "FFFFFFFF" } },
+          alignment: { horizontal: "center", vertical: "middle" },
+        });
+
+        // Row 2-4: Headers
+        worksheet.getRow(2).height = 20;
+        worksheet.getRow(3).height = 20;
+        worksheet.getRow(4).height = 20;
+
+        // Region/MOSR column header (merged Rows 2 to 4)
+        worksheet.mergeCells(2, 1, 4, 1);
+        worksheet.getCell(2, 1).value = "Region/MOSR";
+        styleRange(2, 1, 4, 1, {
+          fill: "FFDBE8F5",
+          font: { bold: true, size: 10, color: { argb: "FF0F172A" } },
+          alignment: { horizontal: "left", vertical: "middle", indent: 1 },
+        });
+
+        // SEC headers (Row 2), MOSR headers (Row 3), and Tgt/Live/Short (Row 4)
+        SEC_LABELS.forEach((sec, sIdx) => {
+          const secStartCol = 2 + sIdx * 15;
+          const secMosrEndCol = secStartCol + 11;
+          const secTotalStartCol = secStartCol + 12;
+          const secTotalEndCol = secTotalStartCol + 2;
+
+          // Row 2: SEC Label (e.g. "1")
+          worksheet.mergeCells(2, secStartCol, 2, secMosrEndCol);
+          worksheet.getCell(2, secStartCol).value = String(sec);
+          styleRange(2, secStartCol, 2, secMosrEndCol, {
+            fill: "FFDBE8F5",
+            font: { bold: true, size: 11, color: { argb: "FF0F172A" } },
+            alignment: { horizontal: "center", vertical: "middle" },
+          });
+
+          // Row 2-3: SEC Total Label (e.g. "1 Total")
+          worksheet.mergeCells(2, secTotalStartCol, 3, secTotalEndCol);
+          worksheet.getCell(2, secTotalStartCol).value = `${sec} Total`;
+          styleRange(2, secTotalStartCol, 3, secTotalEndCol, {
+            fill: "FFCADCF2",
+            font: { bold: true, size: 10, color: { argb: "FF0F172A" } },
+            alignment: { horizontal: "center", vertical: "middle" },
+          });
+
+          // Row 3: MOSR 1..4 numbers
+          MOSR_LABELS.forEach((mosr, mIdx) => {
+            const mStart = secStartCol + mIdx * 3;
+            worksheet.mergeCells(3, mStart, 3, mStart + 2);
+            worksheet.getCell(3, mStart).value = String(mosr);
+            styleRange(3, mStart, 3, mStart + 2, {
+              fill: "FFE8F1FA",
+              font: { bold: true, size: 10, color: { argb: "FF334155" } },
+              alignment: { horizontal: "center", vertical: "middle" },
+            });
+          });
+
+          // Row 4: Tgt | Live | Short subheaders under each MOSR
+          MOSR_LABELS.forEach((_, mIdx) => {
+            const mStart = secStartCol + mIdx * 3;
+            worksheet.getCell(4, mStart).value = "Tgt";
+            setCellStyle(worksheet.getCell(4, mStart), {
+              fill: "FFF1F6FC",
+              font: { size: 9, color: { argb: "FF475569" } },
+              alignment: { horizontal: "center", vertical: "middle" },
+            });
+
+            worksheet.getCell(4, mStart + 1).value = "Live";
+            setCellStyle(worksheet.getCell(4, mStart + 1), {
+              fill: "FFF1F6FC",
+              font: { bold: true, size: 9, color: { argb: "FF1D4ED8" } },
+              alignment: { horizontal: "center", vertical: "middle" },
+            });
+
+            worksheet.getCell(4, mStart + 2).value = "Short";
+            setCellStyle(worksheet.getCell(4, mStart + 2), {
+              fill: "FFF1F6FC",
+              font: { bold: true, size: 9, color: { argb: "FFBE123C" } },
+              alignment: { horizontal: "center", vertical: "middle" },
+            });
+          });
+
+          // Row 4: Tgt | Live | Short subheaders under SEC Total
+          worksheet.getCell(4, secTotalStartCol).value = "Tgt";
+          setCellStyle(worksheet.getCell(4, secTotalStartCol), {
+            fill: "FFCADCF2",
+            font: { size: 9, color: { argb: "FF334155" } },
+            alignment: { horizontal: "center", vertical: "middle" },
+          });
+
+          worksheet.getCell(4, secTotalStartCol + 1).value = "Live";
+          setCellStyle(worksheet.getCell(4, secTotalStartCol + 1), {
+            fill: "FFCADCF2",
+            font: { bold: true, size: 9, color: { argb: "FF1E40AF" } },
+            alignment: { horizontal: "center", vertical: "middle" },
+          });
+
+          worksheet.getCell(4, secTotalStartCol + 2).value = "Short";
+          setCellStyle(worksheet.getCell(4, secTotalStartCol + 2), {
+            fill: "FFCADCF2",
+            font: { bold: true, size: 9, color: { argb: "FF9F1239" } },
+            alignment: { horizontal: "center", vertical: "middle" },
+          });
+        });
+
+        // Grand Total: Cols 47 to 49
+        worksheet.mergeCells(2, 47, 3, 49);
+        worksheet.getCell(2, 47).value = "Grand Total";
+        styleRange(2, 47, 3, 49, {
+          fill: "FFBCD2EE",
+          font: { bold: true, size: 10, color: { argb: "FF0F172A" } },
+          alignment: { horizontal: "center", vertical: "middle" },
+        });
+
+        worksheet.getCell(4, 47).value = "Tgt";
+        setCellStyle(worksheet.getCell(4, 47), {
+          fill: "FFBCD2EE",
+          font: { size: 9, color: { argb: "FF334155" } },
+          alignment: { horizontal: "center", vertical: "middle" },
+        });
+
+        worksheet.getCell(4, 48).value = "Live";
+        setCellStyle(worksheet.getCell(4, 48), {
+          fill: "FFBCD2EE",
+          font: { bold: true, size: 9, color: { argb: "FF1E3A8A" } },
+          alignment: { horizontal: "center", vertical: "middle" },
+        });
+
+        worksheet.getCell(4, 49).value = "Short";
+        setCellStyle(worksheet.getCell(4, 49), {
+          fill: "FFBCD2EE",
+          font: { bold: true, size: 9, color: { argb: "FF881337" } },
+          alignment: { horizontal: "center", vertical: "middle" },
+        });
+
+        // Data Rows
+        sortedRows.forEach((row, rIdx) => {
+          const rowNum = 5 + rIdx;
+          worksheet.getRow(rowNum).height = 19;
+
+          // Col 1: Region Name
+          worksheet.getCell(rowNum, 1).value = row.region_name;
+          setCellStyle(worksheet.getCell(rowNum, 1), {
+            font: { bold: true, size: 10, color: { argb: "FF0F172A" } },
+            alignment: { horizontal: "left", vertical: "middle", indent: 1 },
+          });
+
+          // SEC Cells
+          SEC_LABELS.forEach((sec, sIdx) => {
+            const secStartCol = 2 + sIdx * 15;
+            const secTotalCol = secStartCol + 12;
+
+            MOSR_LABELS.forEach((mosr, mIdx) => {
+              const col = secStartCol + mIdx * 3;
+              const t = num(row[`sec_${sec}_mosr_${mosr}_target`]);
+              const l = num(row[`sec_${sec}_mosr_${mosr}`]);
+              const diff = t - l;
+
+              // Tgt
+              worksheet.getCell(rowNum, col).value = t === 0 ? "—" : t;
+              setCellStyle(worksheet.getCell(rowNum, col), {
+                font: { size: 9.5, color: { argb: t === 0 ? "FF94A3B8" : "FF475569" } },
+                alignment: { horizontal: "center", vertical: "middle" },
+              });
+
+              // Live
+              worksheet.getCell(rowNum, col + 1).value = l;
+              setCellStyle(worksheet.getCell(rowNum, col + 1), {
+                font: { bold: true, size: 9.5, color: { argb: "FF0F172A" } },
+                alignment: { horizontal: "center", vertical: "middle" },
+              });
+
+              // Short
+              const shortCell = worksheet.getCell(rowNum, col + 2);
+              if (t === 0) {
+                shortCell.value = "—";
+                setCellStyle(shortCell, {
+                  font: { size: 9.5, color: { argb: "FF94A3B8" } },
+                  alignment: { horizontal: "center", vertical: "middle" },
+                });
+              } else if (diff === 0) {
+                shortCell.value = "0";
+                setCellStyle(shortCell, {
+                  font: { bold: true, size: 9.5, color: { argb: "FF059669" } },
+                  alignment: { horizontal: "center", vertical: "middle" },
+                });
+              } else if (diff > 0) {
+                // Shortfall
+                shortCell.value = `-${diff}`;
+                setCellStyle(shortCell, {
+                  fill: "FFFFF1F2",
+                  font: { bold: true, size: 9.5, color: { argb: "FFE11D48" } },
+                  alignment: { horizontal: "center", vertical: "middle" },
+                });
+              } else {
+                // Surplus
+                shortCell.value = `+${Math.abs(diff)}`;
+                setCellStyle(shortCell, {
+                  fill: "FFF0FDF4",
+                  font: { bold: true, size: 9.5, color: { argb: "FF059669" } },
+                  alignment: { horizontal: "center", vertical: "middle" },
+                });
+              }
+            });
+
+            // SEC Total Columns
+            const st = num(row[`sec_${sec}_target`]);
+            const sl = num(row[`sec_${sec}_total`]);
+            const sDiff = st - sl;
+
+            worksheet.getCell(rowNum, secTotalCol).value = st === 0 ? "—" : st;
+            setCellStyle(worksheet.getCell(rowNum, secTotalCol), {
+              fill: "FFEDF4FC",
+              font: { size: 9.5, color: { argb: st === 0 ? "FF94A3B8" : "FF334155" } },
+              alignment: { horizontal: "center", vertical: "middle" },
+            });
+
+            worksheet.getCell(rowNum, secTotalCol + 1).value = sl;
+            setCellStyle(worksheet.getCell(rowNum, secTotalCol + 1), {
+              fill: "FFEDF4FC",
+              font: { bold: true, size: 9.5, color: { argb: "FF0F172A" } },
+              alignment: { horizontal: "center", vertical: "middle" },
+            });
+
+            const secShortCell = worksheet.getCell(rowNum, secTotalCol + 2);
+            if (st === 0) {
+              secShortCell.value = "—";
+              setCellStyle(secShortCell, {
+                fill: "FFEDF4FC",
+                font: { size: 9.5, color: { argb: "FF94A3B8" } },
+                alignment: { horizontal: "center", vertical: "middle" },
+              });
+            } else if (sDiff === 0) {
+              secShortCell.value = "0";
+              setCellStyle(secShortCell, {
+                fill: "FFEDF4FC",
+                font: { bold: true, size: 9.5, color: { argb: "FF059669" } },
+                alignment: { horizontal: "center", vertical: "middle" },
+              });
+            } else if (sDiff > 0) {
+              secShortCell.value = `-${sDiff}`;
+              setCellStyle(secShortCell, {
+                fill: "FFFFF1F2",
+                font: { bold: true, size: 9.5, color: { argb: "FFE11D48" } },
+                alignment: { horizontal: "center", vertical: "middle" },
+              });
+            } else {
+              secShortCell.value = `+${Math.abs(sDiff)}`;
+              setCellStyle(secShortCell, {
+                fill: "FFF0FDF4",
+                font: { bold: true, size: 9.5, color: { argb: "FF059669" } },
+                alignment: { horizontal: "center", vertical: "middle" },
+              });
+            }
+          });
+
+          // Grand Total Columns (Cols 47, 48, 49)
+          const gt = num(row.grand_target);
+          const gl = num(row.grand_total);
+          const gDiff = gt - gl;
+
+          worksheet.getCell(rowNum, 47).value = gt === 0 ? "—" : gt;
+          setCellStyle(worksheet.getCell(rowNum, 47), {
+            fill: "FFE4EDF9",
+            font: { size: 9.5, color: { argb: gt === 0 ? "FF94A3B8" : "FF334155" } },
+            alignment: { horizontal: "center", vertical: "middle" },
+          });
+
+          worksheet.getCell(rowNum, 48).value = gl;
+          setCellStyle(worksheet.getCell(rowNum, 48), {
+            fill: "FFE4EDF9",
+            font: { bold: true, size: 10, color: { argb: "FF1E3A8A" } },
+            alignment: { horizontal: "center", vertical: "middle" },
+          });
+
+          const gShortCell = worksheet.getCell(rowNum, 49);
+          if (gt === 0) {
+            gShortCell.value = "—";
+            setCellStyle(gShortCell, {
+              fill: "FFE4EDF9",
+              font: { size: 9.5, color: { argb: "FF94A3B8" } },
+              alignment: { horizontal: "center", vertical: "middle" },
+            });
+          } else if (gDiff === 0) {
+            gShortCell.value = "0";
+            setCellStyle(gShortCell, {
+              fill: "FFE4EDF9",
+              font: { bold: true, size: 9.5, color: { argb: "FF059669" } },
+              alignment: { horizontal: "center", vertical: "middle" },
+            });
+          } else if (gDiff > 0) {
+            gShortCell.value = `-${gDiff}`;
+            setCellStyle(gShortCell, {
+              fill: "FFFFF1F2",
+              font: { bold: true, size: 9.5, color: { argb: "FFE11D48" } },
+              alignment: { horizontal: "center", vertical: "middle" },
+            });
+          } else {
+            gShortCell.value = `+${Math.abs(gDiff)}`;
+            setCellStyle(gShortCell, {
+              fill: "FFF0FDF4",
+              font: { bold: true, size: 9.5, color: { argb: "FF059669" } },
+              alignment: { horizontal: "center", vertical: "middle" },
+            });
+          }
+        });
+
+        // Total Row (at bottom)
+        const totalRowNum = 5 + sortedRows.length;
+        worksheet.getRow(totalRowNum).height = 22;
+
+        worksheet.getCell(totalRowNum, 1).value = activeTotalRow.region_name || "Total";
+        setCellStyle(worksheet.getCell(totalRowNum, 1), {
+          fill: "FFDBE8F5",
+          font: { bold: true, size: 10, color: { argb: "FF0F172A" } },
+          alignment: { horizontal: "left", vertical: "middle", indent: 1 },
+          border: totalBorder,
+        });
+
+        SEC_LABELS.forEach((sec, sIdx) => {
+          const secStartCol = 2 + sIdx * 15;
+          const secTotalCol = secStartCol + 12;
+
+          MOSR_LABELS.forEach((mosr, mIdx) => {
+            const col = secStartCol + mIdx * 3;
+            const t = num(activeTotalRow[`sec_${sec}_mosr_${mosr}_target`]);
+            const l = num(activeTotalRow[`sec_${sec}_mosr_${mosr}`]);
+            const diff = t - l;
+
+            worksheet.getCell(totalRowNum, col).value = t === 0 ? "—" : t;
+            setCellStyle(worksheet.getCell(totalRowNum, col), {
+              fill: "FFDBE8F5",
+              font: { size: 9.5, color: { argb: t === 0 ? "FF94A3B8" : "FF334155" } },
+              alignment: { horizontal: "center", vertical: "middle" },
+              border: totalBorder,
+            });
+
+            worksheet.getCell(totalRowNum, col + 1).value = l;
+            setCellStyle(worksheet.getCell(totalRowNum, col + 1), {
+              fill: "FFDBE8F5",
+              font: { bold: true, size: 9.5, color: { argb: "FF0F172A" } },
+              alignment: { horizontal: "center", vertical: "middle" },
+              border: totalBorder,
+            });
+
+            const shortCell = worksheet.getCell(totalRowNum, col + 2);
+            let val = "—";
+            let fontColor = "FF94A3B8";
+            let fillColor = "FFDBE8F5";
+            if (t > 0) {
+              if (diff === 0) {
+                val = "0";
+                fontColor = "FF059669";
+              } else if (diff > 0) {
+                val = `-${diff}`;
+                fontColor = "FFE11D48";
+                fillColor = "FFFFF1F2";
+              } else {
+                val = `+${Math.abs(diff)}`;
+                fontColor = "FF059669";
+                fillColor = "FFF0FDF4";
+              }
+            }
+            shortCell.value = val;
+            setCellStyle(shortCell, {
+              fill: fillColor,
+              font: { bold: true, size: 9.5, color: { argb: fontColor } },
+              alignment: { horizontal: "center", vertical: "middle" },
+              border: totalBorder,
+            });
+          });
+
+          // SEC Total
+          const st = num(activeTotalRow[`sec_${sec}_target`]);
+          const sl = num(activeTotalRow[`sec_${sec}_total`]);
+          const sDiff = st - sl;
+
+          worksheet.getCell(totalRowNum, secTotalCol).value = st === 0 ? "—" : st;
+          setCellStyle(worksheet.getCell(totalRowNum, secTotalCol), {
+            fill: "FFCADCF2",
+            font: { bold: true, size: 9.5, color: { argb: "FF1E293B" } },
+            alignment: { horizontal: "center", vertical: "middle" },
+            border: totalBorder,
+          });
+
+          worksheet.getCell(totalRowNum, secTotalCol + 1).value = sl;
+          setCellStyle(worksheet.getCell(totalRowNum, secTotalCol + 1), {
+            fill: "FFCADCF2",
+            font: { bold: true, size: 10, color: { argb: "FF0F172A" } },
+            alignment: { horizontal: "center", vertical: "middle" },
+            border: totalBorder,
+          });
+
+          const secShortCell = worksheet.getCell(totalRowNum, secTotalCol + 2);
+          let sVal = "—";
+          let sFont = "FF94A3B8";
+          let sFill = "FFCADCF2";
+          if (st > 0) {
+            if (sDiff === 0) {
+              sVal = "0";
+              sFont = "FF059669";
+            } else if (sDiff > 0) {
+              sVal = `-${sDiff}`;
+              sFont = "FFE11D48";
+              sFill = "FFFFE4E6";
+            } else {
+              sVal = `+${Math.abs(sDiff)}`;
+              sFont = "FF059669";
+              sFill = "FFDCFCE7";
+            }
+          }
+          secShortCell.value = sVal;
+          setCellStyle(secShortCell, {
+            fill: sFill,
+            font: { bold: true, size: 10, color: { argb: sFont } },
+            alignment: { horizontal: "center", vertical: "middle" },
+            border: totalBorder,
+          });
+        });
+
+        // Grand Total
+        const gt = num(activeTotalRow.grand_target);
+        const gl = num(activeTotalRow.grand_total);
+        const gDiff = gt - gl;
+
+        worksheet.getCell(totalRowNum, 47).value = gt === 0 ? "—" : gt;
+        setCellStyle(worksheet.getCell(totalRowNum, 47), {
+          fill: "FFBCD2EE",
+          font: { bold: true, size: 10, color: { argb: "FF0F172A" } },
+          alignment: { horizontal: "center", vertical: "middle" },
+          border: totalBorder,
+        });
+
+        worksheet.getCell(totalRowNum, 48).value = gl;
+        setCellStyle(worksheet.getCell(totalRowNum, 48), {
+          fill: "FFBCD2EE",
+          font: { bold: true, size: 11, color: { argb: "FF1E3A8A" } },
+          alignment: { horizontal: "center", vertical: "middle" },
+          border: totalBorder,
+        });
+
+        const gShortCell = worksheet.getCell(totalRowNum, 49);
+        let gVal = "—";
+        let gFont = "FF94A3B8";
+        let gFill = "FFBCD2EE";
+        if (gt > 0) {
+          if (gDiff === 0) {
+            gVal = "0";
+            gFont = "FF059669";
+          } else if (gDiff > 0) {
+            gVal = `-${gDiff}`;
+            gFont = "FFE11D48";
+            gFill = "FFFFE4E6";
+          } else {
+            gVal = `+${Math.abs(gDiff)}`;
+            gFont = "FF059669";
+            gFill = "FFDCFCE7";
+          }
+        }
+        gShortCell.value = gVal;
+        setCellStyle(gShortCell, {
+          fill: gFill,
+          font: { bold: true, size: 10.5, color: { argb: gFont } },
+          alignment: { horizontal: "center", vertical: "middle" },
+          border: totalBorder,
+        });
+      } else {
+        // ── 17-COLUMN VIEW: TARGET QUOTA OR FULFILLMENT % ─────────────────────────
+        const isFulfillment = matrixView === "fulfillment";
+
+        // Row 1: Title
+        worksheet.getRow(1).height = 28;
+        worksheet.mergeCells(1, 1, 1, 17);
+        worksheet.getCell(1, 1).value = isFulfillment ? "Fulfillment % Matrix" : "Target Quota Matrix";
+        styleRange(1, 1, 1, 17, {
+          fill: "FF4A77BB",
+          font: { bold: true, size: 12, color: { argb: "FFFFFFFF" } },
+          alignment: { horizontal: "center", vertical: "middle" },
+        });
+
+        // Row 2-3: Headers
+        worksheet.getRow(2).height = 20;
+        worksheet.getRow(3).height = 20;
+
+        worksheet.mergeCells(2, 1, 3, 1);
+        worksheet.getCell(2, 1).value = "Region/MOSR";
+        styleRange(2, 1, 3, 1, {
+          fill: "FFDBE8F5",
+          font: { bold: true, size: 10, color: { argb: "FF0F172A" } },
+          alignment: { horizontal: "left", vertical: "middle", indent: 1 },
+        });
+
+        SEC_LABELS.forEach((sec, sIdx) => {
+          const sStart = 2 + sIdx * 5;
+          const sEnd = sStart + 3;
+          const sTotal = sStart + 4;
+
+          worksheet.mergeCells(2, sStart, 2, sEnd);
+          worksheet.getCell(2, sStart).value = String(sec);
+          styleRange(2, sStart, 2, sEnd, {
+            fill: "FFDBE8F5",
+            font: { bold: true, size: 11, color: { argb: "FF0F172A" } },
+            alignment: { horizontal: "center", vertical: "middle" },
+          });
+
+          worksheet.mergeCells(2, sTotal, 3, sTotal);
+          worksheet.getCell(2, sTotal).value = `${sec} Total`;
+          styleRange(2, sTotal, 3, sTotal, {
+            fill: "FFCADCF2",
+            font: { bold: true, size: 10, color: { argb: "FF0F172A" } },
+            alignment: { horizontal: "center", vertical: "middle" },
+          });
+
+          MOSR_LABELS.forEach((mosr, mIdx) => {
+            const col = sStart + mIdx;
+            worksheet.getCell(3, col).value = String(mosr);
+            setCellStyle(worksheet.getCell(3, col), {
+              fill: "FFE8F1FA",
+              font: { bold: true, size: 10, color: { argb: "FF334155" } },
+              alignment: { horizontal: "center", vertical: "middle" },
+            });
+          });
+        });
+
+        worksheet.mergeCells(2, 17, 3, 17);
+        worksheet.getCell(2, 17).value = "Grand Total";
+        styleRange(2, 17, 3, 17, {
+          fill: "FFBCD2EE",
+          font: { bold: true, size: 10, color: { argb: "FF0F172A" } },
+          alignment: { horizontal: "center", vertical: "middle" },
+        });
+
+        // Data Rows
+        sortedRows.forEach((row, rIdx) => {
+          const rowNum = 4 + rIdx;
+          worksheet.getRow(rowNum).height = 19;
+
+          worksheet.getCell(rowNum, 1).value = row.region_name;
+          setCellStyle(worksheet.getCell(rowNum, 1), {
+            font: { bold: true, size: 10, color: { argb: "FF0F172A" } },
+            alignment: { horizontal: "left", vertical: "middle", indent: 1 },
+          });
+
+          SEC_LABELS.forEach((sec, sIdx) => {
+            const sStart = 2 + sIdx * 5;
+            const sTotal = sStart + 4;
+
+            MOSR_LABELS.forEach((mosr, mIdx) => {
+              const col = sStart + mIdx;
+              if (isFulfillment) {
+                const cellData = getCellValue(row, sec, mosr, "fulfillment");
+                worksheet.getCell(rowNum, col).value = cellData.display;
+                const isOver = cellData.display.includes("%") && parseInt(cellData.display) >= 100;
+                setCellStyle(worksheet.getCell(rowNum, col), {
+                  fill: isOver ? "FFF0FDF4" : undefined,
+                  font: { bold: true, size: 9.5, color: { argb: isOver ? "FF059669" : "FF334155" } },
+                  alignment: { horizontal: "center", vertical: "middle" },
+                });
+              } else {
+                const t = num(row[`sec_${sec}_mosr_${mosr}_target`]);
+                worksheet.getCell(rowNum, col).value = t === 0 ? "—" : t;
+                setCellStyle(worksheet.getCell(rowNum, col), {
+                  font: { size: 9.5, color: { argb: t === 0 ? "FF94A3B8" : "FF0F172A" } },
+                  alignment: { horizontal: "center", vertical: "middle" },
+                });
+              }
+            });
+
+            // SEC Total
+            if (isFulfillment) {
+              const grpData = getGroupTotalValue(row, sec, "fulfillment");
+              worksheet.getCell(rowNum, sTotal).value = grpData.display;
+              setCellStyle(worksheet.getCell(rowNum, sTotal), {
+                fill: "FFEDF4FC",
+                font: { bold: true, size: 9.5, color: { argb: "FF0F172A" } },
+                alignment: { horizontal: "center", vertical: "middle" },
+              });
+            } else {
+              const st = num(row[`sec_${sec}_target`]);
+              worksheet.getCell(rowNum, sTotal).value = st === 0 ? "—" : st;
+              setCellStyle(worksheet.getCell(rowNum, sTotal), {
+                fill: "FFCADCF2",
+                font: { bold: true, size: 9.5, color: { argb: "FF0F172A" } },
+                alignment: { horizontal: "center", vertical: "middle" },
+              });
+            }
+          });
+
+          // Grand Total
+          if (isFulfillment) {
+            const gtData = getGrandTotalValue(row, "fulfillment");
+            worksheet.getCell(rowNum, 17).value = gtData.display;
+            setCellStyle(worksheet.getCell(rowNum, 17), {
+              fill: "FFE4EDF9",
+              font: { bold: true, size: 10, color: { argb: "FF1E3A8A" } },
+              alignment: { horizontal: "center", vertical: "middle" },
+            });
+          } else {
+            const gt = num(row.grand_target);
+            worksheet.getCell(rowNum, 17).value = gt === 0 ? "—" : gt;
+            setCellStyle(worksheet.getCell(rowNum, 17), {
+              fill: "FFBCD2EE",
+              font: { bold: true, size: 10, color: { argb: "FF1E3A8A" } },
+              alignment: { horizontal: "center", vertical: "middle" },
+            });
+          }
+        });
+
+        // Total Row
+        const totalRowNum = 4 + sortedRows.length;
+        worksheet.getRow(totalRowNum).height = 22;
+
+        worksheet.getCell(totalRowNum, 1).value = activeTotalRow.region_name || "Total";
+        setCellStyle(worksheet.getCell(totalRowNum, 1), {
+          fill: "FFDBE8F5",
+          font: { bold: true, size: 10, color: { argb: "FF0F172A" } },
+          alignment: { horizontal: "left", vertical: "middle", indent: 1 },
+          border: totalBorder,
+        });
+
+        SEC_LABELS.forEach((sec, sIdx) => {
+          const sStart = 2 + sIdx * 5;
+          const sTotal = sStart + 4;
+
+          MOSR_LABELS.forEach((mosr, mIdx) => {
+            const col = sStart + mIdx;
+            if (isFulfillment) {
+              const cellData = getCellValue(activeTotalRow, sec, mosr, "fulfillment");
+              worksheet.getCell(totalRowNum, col).value = cellData.display;
+              setCellStyle(worksheet.getCell(totalRowNum, col), {
+                fill: "FFDBE8F5",
+                font: { bold: true, size: 9.5, color: { argb: "FF0F172A" } },
+                alignment: { horizontal: "center", vertical: "middle" },
+                border: totalBorder,
+              });
+            } else {
+              const t = num(activeTotalRow[`sec_${sec}_mosr_${mosr}_target`]);
+              worksheet.getCell(totalRowNum, col).value = t === 0 ? "—" : t;
+              setCellStyle(worksheet.getCell(totalRowNum, col), {
+                fill: "FFDBE8F5",
+                font: { bold: true, size: 9.5, color: { argb: "FF0F172A" } },
+                alignment: { horizontal: "center", vertical: "middle" },
+                border: totalBorder,
+              });
+            }
+          });
+
+          if (isFulfillment) {
+            const grpData = getGroupTotalValue(activeTotalRow, sec, "fulfillment");
+            worksheet.getCell(totalRowNum, sTotal).value = grpData.display;
+            setCellStyle(worksheet.getCell(totalRowNum, sTotal), {
+              fill: "FFCADCF2",
+              font: { bold: true, size: 10, color: { argb: "FF0F172A" } },
+              alignment: { horizontal: "center", vertical: "middle" },
+              border: totalBorder,
+            });
+          } else {
+            const st = num(activeTotalRow[`sec_${sec}_target`]);
+            worksheet.getCell(totalRowNum, sTotal).value = st === 0 ? "—" : st;
+            setCellStyle(worksheet.getCell(totalRowNum, sTotal), {
+              fill: "FFCADCF2",
+              font: { bold: true, size: 10, color: { argb: "FF0F172A" } },
+              alignment: { horizontal: "center", vertical: "middle" },
+              border: totalBorder,
+            });
+          }
+        });
+
+        if (isFulfillment) {
+          const gtData = getGrandTotalValue(activeTotalRow, "fulfillment");
+          worksheet.getCell(totalRowNum, 17).value = gtData.display;
+          setCellStyle(worksheet.getCell(totalRowNum, 17), {
+            fill: "FFBCD2EE",
+            font: { bold: true, size: 11, color: { argb: "FF1E3A8A" } },
+            alignment: { horizontal: "center", vertical: "middle" },
+            border: totalBorder,
+          });
+        } else {
+          const gt = num(activeTotalRow.grand_target);
+          worksheet.getCell(totalRowNum, 17).value = gt === 0 ? "—" : gt;
+          setCellStyle(worksheet.getCell(totalRowNum, 17), {
+            fill: "FFBCD2EE",
+            font: { bold: true, size: 11, color: { argb: "FF1E3A8A" } },
+            alignment: { horizontal: "center", vertical: "middle" },
+            border: totalBorder,
+          });
+        }
+      }
+
+      // Generate buffer and trigger browser download
+      const buffer = await workbook.xlsx.writeBuffer();
+      const blob = new Blob([buffer], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.setAttribute("download", `regional_allocation_matrix_${matrixView}.xlsx`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error("Failed to export Excel spreadsheet:", err);
+    } finally {
+      setIsExportingExcel(false);
+    }
+  };
+
   const isTripletView = matrixView === "installed_shortfall";
 
   return (
@@ -3927,6 +4734,29 @@ function InstalledHouseholdsTable({
             >
               <Download className="size-3.5 text-slate-600 dark:text-slate-400" />
               <span>CSV</span>
+            </Button>
+
+            {/* Excel Download Button with Website Colors */}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleExportExcel}
+              disabled={isExportingExcel}
+              className="h-8 gap-1.5 text-xs rounded-lg border-emerald-300 dark:border-emerald-800 bg-emerald-50/60 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 hover:text-emerald-800 transition-colors"
+              title="Download fully styled Microsoft Excel (.xlsx) spreadsheet matching table colors and layout"
+            >
+              {isExportingExcel ? (
+                <>
+                  <Loader2 className="size-3.5 animate-spin" />
+                  <span>Excel...</span>
+                </>
+              ) : (
+                <>
+                  <FileSpreadsheet className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <span>Excel</span>
+                </>
+              )}
             </Button>
 
             {/* Extended View Toggle */}
