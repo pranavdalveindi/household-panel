@@ -130,12 +130,29 @@ const CSV_COLUMNS: { key: keyof PaymentRow; label: string }[] = [
   { key: "updated_at", label: "Updated At" },
 ];
 
+function formatCsvDate(val: unknown): string {
+  if (val === null || val === undefined || val === "") return "";
+  const d = new Date(String(val));
+  if (Number.isNaN(d.getTime())) return String(val);
+  return d.toISOString().slice(0, 10);
+}
+
 function downloadCSV(rows: PaymentRow[]) {
+  const DATE_KEYS = new Set<keyof PaymentRow>([
+    "installation_date",
+    "created_at",
+    "updated_at",
+  ]);
   const header = CSV_COLUMNS.map((c) => c.label).join(",");
   const lines = rows.map((row) =>
     CSV_COLUMNS.map((col) => {
       const raw = row[col.key];
-      const val = raw === null || raw === undefined ? "" : String(raw);
+      const val =
+        raw === null || raw === undefined
+          ? ""
+          : DATE_KEYS.has(col.key)
+          ? formatCsvDate(raw)
+          : String(raw);
       const escaped = val.replace(/"/g, '""');
       return /[,"\n]/.test(escaped) ? `"${escaped}"` : escaped;
     }).join(",")
