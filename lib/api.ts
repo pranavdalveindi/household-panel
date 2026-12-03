@@ -273,6 +273,10 @@ export const api = {
   updatePanelPayment: (
     id: string,
     payload: {
+      name_surname?: string | null
+      mode_of_payment?: string | null
+      bank_acc_no?: string | null
+      passport_number?: string | null
       incentive?: number | null
       one_time_bonus?: number | null
       quarterly_performance?: number | null

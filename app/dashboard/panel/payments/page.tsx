@@ -62,6 +62,10 @@ type SortField =
 type SortDir = "asc" | "desc";
 
 type EditDraft = {
+  name_surname: string;
+  mode_of_payment: string;
+  bank_acc_no: string;
+  passport_number: string;
   incentive: string;
   one_time_bonus: string;
   quarterly_performance: string;
@@ -187,6 +191,10 @@ export default function HouseholdPaymentsPage() {
   // Inline editing state
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<EditDraft>({
+    name_surname: "",
+    mode_of_payment: "",
+    bank_acc_no: "",
+    passport_number: "",
     incentive: "",
     one_time_bonus: "",
     quarterly_performance: "",
@@ -316,6 +324,10 @@ export default function HouseholdPaymentsPage() {
     setSaveError(null);
     setEditingId(rowKey);
     setDraft({
+      name_surname: row.name_surname ?? "",
+      mode_of_payment: row.mode_of_payment ?? "",
+      bank_acc_no: row.bank_acc_no ?? "",
+      passport_number: row.passport_number ?? "",
       incentive:
         row.incentive !== null && row.incentive !== undefined
           ? String(row.incentive)
@@ -347,12 +359,25 @@ export default function HouseholdPaymentsPage() {
       return Number.isFinite(n) ? n : null;
     };
 
+    const parseText = (val: string): string | null => {
+      const trimmed = val.trim();
+      return trimmed === "" ? null : trimmed;
+    };
+
+    const nameVal = parseText(draft.name_surname);
+    const modeVal = parseText(draft.mode_of_payment);
+    const bankAccVal = parseText(draft.bank_acc_no);
+    const passportVal = parseText(draft.passport_number);
     const incentiveVal = parseInput(draft.incentive);
     const bonusVal = parseInput(draft.one_time_bonus);
     const quarterlyVal = parseInput(draft.quarterly_performance);
 
     try {
       await api.updatePanelPayment(id, {
+        name_surname: nameVal,
+        mode_of_payment: modeVal,
+        bank_acc_no: bankAccVal,
+        passport_number: passportVal,
         incentive: incentiveVal,
         one_time_bonus: bonusVal,
         quarterly_performance: quarterlyVal,
@@ -365,6 +390,10 @@ export default function HouseholdPaymentsPage() {
           (r.id || r.hhid) === id
             ? {
                 ...r,
+                name_surname: nameVal,
+                mode_of_payment: modeVal,
+                bank_acc_no: bankAccVal,
+                passport_number: passportVal,
                 incentive: incentiveVal,
                 one_time_bonus: bonusVal,
                 quarterly_performance: quarterlyVal,
@@ -746,8 +775,32 @@ export default function HouseholdPaymentsPage() {
                           <td className="whitespace-nowrap px-4 py-2.5 font-mono text-xs font-medium text-foreground">
                             {row.hhid}
                           </td>
-                          <td className="whitespace-nowrap px-4 py-2.5 text-xs text-foreground">
-                            {row.name_surname || "—"}
+                          <td className="whitespace-nowrap px-4 py-2 text-xs text-foreground">
+                            {isEditing ? (
+                              <Input
+                                type="text"
+                                value={draft.name_surname}
+                                onChange={(e) =>
+                                  setDraft((d) => ({
+                                    ...d,
+                                    name_surname: e.target.value,
+                                  }))
+                                }
+                                onKeyDown={(e) => handleEditKeyDown(e, rowKey)}
+                                className="h-7 w-36 text-xs"
+                                disabled={isSaving}
+                                placeholder="Name & Surname"
+                              />
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => startEdit(row)}
+                                className="rounded px-1.5 py-0.5 text-left hover:bg-muted"
+                                title="Click to edit"
+                              >
+                                {row.name_surname || "—"}
+                              </button>
+                            )}
                           </td>
                           <td className="whitespace-nowrap px-4 py-2.5 text-xs">
                             {row.current_state ? (
@@ -762,17 +815,89 @@ export default function HouseholdPaymentsPage() {
                               "—"
                             )}
                           </td>
-                          <td className="whitespace-nowrap px-4 py-2.5 text-xs text-foreground">
-                            {row.mode_of_payment || "—"}
+                          <td className="whitespace-nowrap px-4 py-2 text-xs text-foreground">
+                            {isEditing ? (
+                              <Input
+                                type="text"
+                                value={draft.mode_of_payment}
+                                onChange={(e) =>
+                                  setDraft((d) => ({
+                                    ...d,
+                                    mode_of_payment: e.target.value,
+                                  }))
+                                }
+                                onKeyDown={(e) => handleEditKeyDown(e, rowKey)}
+                                className="h-7 w-28 text-xs"
+                                disabled={isSaving}
+                                placeholder="Mode"
+                              />
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => startEdit(row)}
+                                className="rounded px-1.5 py-0.5 text-left hover:bg-muted"
+                                title="Click to edit"
+                              >
+                                {row.mode_of_payment || "—"}
+                              </button>
+                            )}
                           </td>
-                          <td className="whitespace-nowrap px-4 py-2.5 font-mono text-xs text-muted-foreground">
-                            {row.bank_acc_no || "—"}
+                          <td className="whitespace-nowrap px-4 py-2 font-mono text-xs text-muted-foreground">
+                            {isEditing ? (
+                              <Input
+                                type="text"
+                                value={draft.bank_acc_no}
+                                onChange={(e) =>
+                                  setDraft((d) => ({
+                                    ...d,
+                                    bank_acc_no: e.target.value,
+                                  }))
+                                }
+                                onKeyDown={(e) => handleEditKeyDown(e, rowKey)}
+                                className="h-7 w-36 font-mono text-xs"
+                                disabled={isSaving}
+                                placeholder="Bank Account No"
+                              />
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => startEdit(row)}
+                                className="rounded px-1.5 py-0.5 text-left hover:bg-muted"
+                                title="Click to edit"
+                              >
+                                {row.bank_acc_no || "—"}
+                              </button>
+                            )}
                           </td>
                           <td className="whitespace-nowrap px-4 py-2.5 text-xs text-foreground">
                             {row.bank_acc_full_name || "—"}
                           </td>
-                          <td className="whitespace-nowrap px-4 py-2.5 font-mono text-xs text-muted-foreground">
-                            {row.passport_number || "—"}
+                          <td className="whitespace-nowrap px-4 py-2 font-mono text-xs text-muted-foreground">
+                            {isEditing ? (
+                              <Input
+                                type="text"
+                                value={draft.passport_number}
+                                onChange={(e) =>
+                                  setDraft((d) => ({
+                                    ...d,
+                                    passport_number: e.target.value,
+                                  }))
+                                }
+                                onKeyDown={(e) => handleEditKeyDown(e, rowKey)}
+                                className="h-7 w-28 font-mono text-xs"
+                                disabled={isSaving}
+                                placeholder="Passport No"
+                              />
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => startEdit(row)}
+                                className="rounded px-1.5 py-0.5 text-left hover:bg-muted"
+                                title="Click to edit"
+                              >
+                                {row.passport_number || "—"}
+                              </button>
+                            )}
                           </td>
                           <td className="whitespace-nowrap px-4 py-2.5 text-xs text-muted-foreground">
                             {formatDate(row.installation_date)}
