@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { MonthlyIncentiveEntry } from "./incentive-entry";
+import { IncentiveSummary } from "./incentive-summary";
 import {
   Card,
   CardContent,
@@ -172,7 +173,7 @@ function downloadCSV(rows: PaymentRow[]) {
 }
 
 export default function HouseholdPaymentsPage() {
-  const [activeTab, setActiveTab] = useState<"overview" | "entry">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "entry" | "summary">("overview");
   const [rows, setRows] = useState<PaymentRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -510,10 +511,23 @@ export default function HouseholdPaymentsPage() {
         >
           Monthly Incentive Entry
         </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("summary")}
+          className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+            activeTab === "summary"
+              ? "bg-background text-foreground shadow-xs"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          Incentive Summary
+        </button>
       </div>
 
       {activeTab === "entry" ? (
         <MonthlyIncentiveEntry />
+      ) : activeTab === "summary" ? (
+        <IncentiveSummary />
       ) : (
         <>
 

@@ -287,12 +287,13 @@ export const api = {
       body: JSON.stringify(payload),
     }),
   getPaymentHhids: () => apiFetch('/api/panel/payments/hhids'),
-  getIncentivePayments: (hhid: string, year?: number) =>
-    apiFetch(
-      `/api/panel/incentives?hhid=${encodeURIComponent(hhid)}${
-        year !== undefined ? `&year=${encodeURIComponent(String(year))}` : ''
-      }`
-    ),
+  getIncentivePayments: (hhid?: string, year?: number) => {
+    const params = new URLSearchParams()
+    if (hhid) params.set('hhid', hhid)
+    if (year !== undefined) params.set('year', String(year))
+    const qs = params.toString()
+    return apiFetch(`/api/panel/incentives${qs ? `?${qs}` : ''}`)
+  },
   upsertIncentivePayment: (payload: {
     hhid: string
     year: number
