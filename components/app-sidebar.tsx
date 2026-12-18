@@ -18,6 +18,7 @@ import {
   Tv,
   UserCog,
   CreditCard,
+  ClipboardList,
 } from "lucide-react";
 
 import { api } from "@/lib/api";
@@ -209,6 +210,17 @@ export function AppSidebar({
                 >
                   <CreditCard />
                   <span>Household Payments</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  render={<Link href="/dashboard/panel/questionnaire" />}
+                  isActive={pathname.startsWith("/dashboard/panel/questionnaire")}
+                  tooltip="Manage Household"
+                >
+                  <ClipboardList />
+                  <span>Manage Household</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
 

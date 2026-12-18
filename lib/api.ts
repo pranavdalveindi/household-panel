@@ -304,6 +304,19 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  getQuestionnaireHhids: () => apiFetch('/api/panel/questionnaire/hhids'),
+  getQuestionnaireKeyMap: () => apiFetch('/api/panel/questionnaire/keymap'),
+  getAllQuestionnaires: () => apiFetch('/api/panel/questionnaire/all'),
+  getQuestionnaireByHhid: (hhid: string) =>
+    apiFetch(`/api/panel/questionnaire/${encodeURIComponent(hhid)}`),
+  saveQuestionnaire: (payload: {
+    hhid: string
+    responses: Record<string, string | number | null>
+  }) =>
+    apiFetch('/api/panel/questionnaire', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 }
 
 export interface ViewershipMember {
