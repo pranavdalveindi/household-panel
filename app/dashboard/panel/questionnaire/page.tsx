@@ -19,6 +19,8 @@ import {
   Wallet,
   X,
   ArrowLeftRight,
+  Maximize2,
+  Minimize2,
 } from "lucide-react";
 import { FormSkeleton } from "@/components/skeletons";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -137,10 +139,8 @@ export default function ManageHouseholdPage() {
     text: string;
   } | null>(null);
 
-  // Subsection switcher for Important Household Information
-  const [activeInfoSection, setActiveInfoSection] = useState<
-    "members" | "respondent" | "economic" | "contact" | "tv"
-  >("members");
+  // Card extend state
+  const [expandedCard, setExpandedCard] = useState<string | null>(null);
 
   // Questionnaire filter & collapse state
   const [questionSearch, setQuestionSearch] = useState("");
@@ -728,125 +728,48 @@ export default function ManageHouseholdPage() {
                 </CardContent>
               </Card>
 
-              {/* 3. Subsection Buttons below Stat Cards */}
-              <div className="flex flex-wrap items-center gap-1.5 rounded-lg border bg-muted/40 p-1.5">
-                {[
-                  { key: "members", label: `Member Details (${members.length})` },
-                  { key: "respondent", label: "Respondent Information" },
-                  { key: "economic", label: "Economic Information" },
-                  { key: "contact", label: "Contact & Location" },
-                  { key: "tv", label: "Television & Internet" },
-                ].map((sec) => (
-                  <button
-                    key={sec.key}
-                    type="button"
-                    onClick={() =>
-                      setActiveInfoSection(
-                        sec.key as
-                          | "members"
-                          | "respondent"
-                          | "economic"
-                          | "contact"
-                          | "tv"
-                      )
-                    }
-                    className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                      activeInfoSection === sec.key
-                        ? "bg-background text-foreground shadow-xs"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    {sec.label}
-                  </button>
-                ))}
-              </div>
-
-              {/* Active Subsection Card */}
-              <div>
-                {/* A. Member Details */}
-                {activeInfoSection === "members" && (
-                <Card>
-                  <CardHeader className="pb-3">
-                    <div className="flex items-center gap-2">
-                      <Users className="size-4 text-emerald-500" />
-                      <CardTitle className="text-base">
-                        Member Details ({members.length})
-                      </CardTitle>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="p-0">
-                    {members.length === 0 ? (
-                      <p className="px-6 pb-6 text-xs text-muted-foreground">
-                        No individual member details recorded.
-                      </p>
-                    ) : (
-                      <div className="max-h-64 overflow-auto border-t">
-                        <table className="w-full text-sm">
-                          <thead>
-                            <tr className="border-b bg-muted/40">
-                              <th className="whitespace-nowrap px-3 py-1.5 text-left text-[11px] font-semibold uppercase text-muted-foreground">
-                                Member Code
-                              </th>
-                              <th className="whitespace-nowrap px-3 py-1.5 text-left text-[11px] font-semibold uppercase text-muted-foreground">
-                                Gender
-                              </th>
-                              <th className="whitespace-nowrap px-3 py-1.5 text-left text-[11px] font-semibold uppercase text-muted-foreground">
-                                Age
-                              </th>
-                              <th className="whitespace-nowrap px-3 py-1.5 text-left text-[11px] font-semibold uppercase text-muted-foreground">
-                                DOB
-                              </th>
-                              <th className="whitespace-nowrap px-3 py-1.5 text-left text-[11px] font-semibold uppercase text-muted-foreground">
-                                Relationship
-                              </th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {members.map((m) => (
-                              <tr
-                                key={m.index}
-                                className="border-b last:border-0 hover:bg-muted/30"
-                              >
-                                <td className="whitespace-nowrap px-3 py-1.5 font-mono text-xs font-semibold text-primary">
-                                  M{m.index}
-                                </td>
-                                <td className="whitespace-nowrap px-3 py-1.5 text-xs">
-                                  {m.gender}
-                                </td>
-                                <td className="whitespace-nowrap px-3 py-1.5 font-mono text-xs">
-                                  {m.age}
-                                </td>
-                                <td className="whitespace-nowrap px-3 py-1.5 font-mono text-xs">
-                                  {m.birthdate}
-                                </td>
-                                <td className="whitespace-nowrap px-3 py-1.5 text-xs">
-                                  {m.relationship}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
+              {/* 3. Important Household Information (All 5 Cards in One Line, Compact) */}
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
+                {/* 1. Respondent Information */}
+                <Card
+                  className={
+                    expandedCard === "respondent"
+                      ? "md:col-span-2 xl:col-span-5"
+                      : ""
+                  }
+                >
+                  <CardHeader className="p-3 pb-2">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <div className="flex items-center gap-1.5">
+                        <UserCheck className="size-3.5 text-sky-500 shrink-0" />
+                        <CardTitle className="text-xs font-semibold">
+                          Respondent Info
+                        </CardTitle>
                       </div>
-                    )}
-                  </CardContent>
-                </Card>
-                )}
-
-                {/* B. Respondent Information */}
-                {activeInfoSection === "respondent" && (
-                <Card>
-                  <CardHeader className="pb-3">
-                    <div className="flex items-center gap-2">
-                      <UserCheck className="size-4 text-sky-500" />
-                      <CardTitle className="text-base">
-                        Respondent Information
-                      </CardTitle>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedCard((c) =>
+                            c === "respondent" ? null : "respondent"
+                          )
+                        }
+                        className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                        title={
+                          expandedCard === "respondent" ? "Collapse" : "Extend"
+                        }
+                      >
+                        {expandedCard === "respondent" ? (
+                          <Minimize2 className="size-3.5" />
+                        ) : (
+                          <Maximize2 className="size-3.5" />
+                        )}
+                      </button>
                     </div>
                   </CardHeader>
-                  <CardContent className="space-y-3 text-xs">
+                  <CardContent className="space-y-2 p-3 pt-0 text-[11px]">
                     <div>
                       <span className="text-muted-foreground">Name</span>
-                      <div className="mt-1 rounded-md border bg-muted/20 px-2.5 py-1.5 font-medium text-foreground">
+                      <div className="mt-0.5 rounded-md border bg-muted/20 px-2 py-1 font-medium text-foreground">
                         {overview.respondentName}
                       </div>
                     </div>
@@ -858,45 +781,49 @@ export default function ManageHouseholdPage() {
                     {renderCardField("q4_2", "Marital Status", overview.maritalStatus)}
                   </CardContent>
                 </Card>
-                )}
 
-                {/* C. Economic Information */}
-                {activeInfoSection === "economic" && (
-                <Card>
-                  <CardHeader className="pb-3">
-                    <div className="flex items-center gap-2">
-                      <Wallet className="size-4 text-amber-500" />
-                      <CardTitle className="text-base">
-                        Economic Information
-                      </CardTitle>
+                {/* 2. Contact & Location */}
+                <Card
+                  className={
+                    expandedCard === "contact"
+                      ? "md:col-span-2 xl:col-span-5"
+                      : ""
+                  }
+                >
+                  <CardHeader className="p-3 pb-2">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <div className="flex items-center gap-1.5">
+                        <Phone className="size-3.5 text-indigo-500 shrink-0" />
+                        <CardTitle className="text-xs font-semibold">
+                          Contact &amp; Location
+                        </CardTitle>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedCard((c) =>
+                            c === "contact" ? null : "contact"
+                          )
+                        }
+                        className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                        title={
+                          expandedCard === "contact" ? "Collapse" : "Extend"
+                        }
+                      >
+                        {expandedCard === "contact" ? (
+                          <Minimize2 className="size-3.5" />
+                        ) : (
+                          <Maximize2 className="size-3.5" />
+                        )}
+                      </button>
                     </div>
                   </CardHeader>
-                  <CardContent className="space-y-3 text-xs">
-                    {renderCardField("q4_12", "Economic Status", overview.economicStatus)}
-                    {renderCardField("q4_3", "Employment", overview.employment)}
-                    {renderCardField("q4_10", "Monthly Salary", overview.salary)}
-                    {renderCardField("q4_11", "Total HH Income", overview.hhIncome)}
-                  </CardContent>
-                </Card>
-                )}
-
-                {/* D. Contact & Location */}
-                {activeInfoSection === "contact" && (
-                <Card>
-                  <CardHeader className="pb-3">
-                    <div className="flex items-center gap-2">
-                      <Phone className="size-4 text-indigo-500" />
-                      <CardTitle className="text-base">
-                        Contact &amp; Location
-                      </CardTitle>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="space-y-3 text-xs">
+                  <CardContent className="space-y-2 p-3 pt-0 text-[11px]">
                     <div>
                       <span className="text-muted-foreground">
                         Primary Contact
                       </span>
-                      <div className="mt-1 rounded-md border bg-muted/20 px-2.5 py-1.5 font-medium text-foreground">
+                      <div className="mt-0.5 rounded-md border bg-muted/20 px-2 py-1 font-medium text-foreground">
                         {overview.primaryContact}
                       </div>
                     </div>
@@ -904,7 +831,7 @@ export default function ManageHouseholdPage() {
                       <span className="text-muted-foreground">
                         Alternate Contact
                       </span>
-                      <div className="mt-1 rounded-md border bg-muted/20 px-2.5 py-1.5 font-medium text-foreground">
+                      <div className="mt-0.5 rounded-md border bg-muted/20 px-2 py-1 font-medium text-foreground">
                         {overview.alternateContact}
                       </div>
                     </div>
@@ -912,20 +839,175 @@ export default function ManageHouseholdPage() {
                     {renderCardField("q1_3_1", "District", overview.district)}
                   </CardContent>
                 </Card>
-                )}
 
-                {/* E. Television & Internet */}
-                {activeInfoSection === "tv" && (
-                <Card>
-                  <CardHeader className="pb-3">
-                    <div className="flex items-center gap-2">
-                      <Tv className="size-4 text-rose-500" />
-                      <CardTitle className="text-base">
-                        Television &amp; Internet
-                      </CardTitle>
+                {/* 3. Member Details */}
+                <Card
+                  className={
+                    expandedCard === "members"
+                      ? "md:col-span-2 xl:col-span-5"
+                      : ""
+                  }
+                >
+                  <CardHeader className="p-3 pb-2">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <div className="flex items-center gap-1.5">
+                        <Users className="size-3.5 text-emerald-500 shrink-0" />
+                        <CardTitle className="text-xs font-semibold">
+                          Member Details ({members.length})
+                        </CardTitle>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedCard((c) =>
+                            c === "members" ? null : "members"
+                          )
+                        }
+                        className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                        title={
+                          expandedCard === "members" ? "Collapse" : "Extend"
+                        }
+                      >
+                        {expandedCard === "members" ? (
+                          <Minimize2 className="size-3.5" />
+                        ) : (
+                          <Maximize2 className="size-3.5" />
+                        )}
+                      </button>
                     </div>
                   </CardHeader>
-                  <CardContent className="space-y-3 text-xs">
+                  <CardContent className="p-0">
+                    {members.length === 0 ? (
+                      <p className="px-3 pb-3 text-[11px] text-muted-foreground">
+                        No individual member details recorded.
+                      </p>
+                    ) : (
+                      <div className="max-h-60 overflow-auto border-t">
+                        <table className="w-full text-[11px]">
+                          <thead>
+                            <tr className="border-b bg-muted/40">
+                              <th className="whitespace-nowrap px-2 py-1 text-left font-semibold uppercase text-muted-foreground">
+                                Code
+                              </th>
+                              <th className="whitespace-nowrap px-2 py-1 text-left font-semibold uppercase text-muted-foreground">
+                                Gender
+                              </th>
+                              <th className="whitespace-nowrap px-2 py-1 text-left font-semibold uppercase text-muted-foreground">
+                                Age
+                              </th>
+                              <th className="whitespace-nowrap px-2 py-1 text-left font-semibold uppercase text-muted-foreground">
+                                DOB
+                              </th>
+                              <th className="whitespace-nowrap px-2 py-1 text-left font-semibold uppercase text-muted-foreground">
+                                Rel.
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {members.map((m) => (
+                              <tr
+                                key={m.index}
+                                className="border-b last:border-0 hover:bg-muted/30"
+                              >
+                                <td className="whitespace-nowrap px-2 py-1 font-mono font-semibold text-primary">
+                                  M{m.index}
+                                </td>
+                                <td className="whitespace-nowrap px-2 py-1">
+                                  {m.gender}
+                                </td>
+                                <td className="whitespace-nowrap px-2 py-1 font-mono">
+                                  {m.age}
+                                </td>
+                                <td className="whitespace-nowrap px-2 py-1 font-mono">
+                                  {m.birthdate}
+                                </td>
+                                <td className="whitespace-nowrap px-2 py-1">
+                                  {m.relationship}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+
+                {/* 4. Economic Information */}
+                <Card
+                  className={
+                    expandedCard === "economic"
+                      ? "md:col-span-2 xl:col-span-5"
+                      : ""
+                  }
+                >
+                  <CardHeader className="p-3 pb-2">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <div className="flex items-center gap-1.5">
+                        <Wallet className="size-3.5 text-amber-500 shrink-0" />
+                        <CardTitle className="text-xs font-semibold">
+                          Economic Info
+                        </CardTitle>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedCard((c) =>
+                            c === "economic" ? null : "economic"
+                          )
+                        }
+                        className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                        title={
+                          expandedCard === "economic" ? "Collapse" : "Extend"
+                        }
+                      >
+                        {expandedCard === "economic" ? (
+                          <Minimize2 className="size-3.5" />
+                        ) : (
+                          <Maximize2 className="size-3.5" />
+                        )}
+                      </button>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-2 p-3 pt-0 text-[11px]">
+                    {renderCardField("q4_12", "Economic Status", overview.economicStatus)}
+                    {renderCardField("q4_3", "Employment", overview.employment)}
+                    {renderCardField("q4_10", "Monthly Salary", overview.salary)}
+                    {renderCardField("q4_11", "Total HH Income", overview.hhIncome)}
+                  </CardContent>
+                </Card>
+
+                {/* 5. Television & Internet */}
+                <Card
+                  className={
+                    expandedCard === "tv" ? "md:col-span-2 xl:col-span-5" : ""
+                  }
+                >
+                  <CardHeader className="p-3 pb-2">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <div className="flex items-center gap-1.5">
+                        <Tv className="size-3.5 text-rose-500 shrink-0" />
+                        <CardTitle className="text-xs font-semibold">
+                          TV &amp; Internet
+                        </CardTitle>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedCard((c) => (c === "tv" ? null : "tv"))
+                        }
+                        className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                        title={expandedCard === "tv" ? "Collapse" : "Extend"}
+                      >
+                        {expandedCard === "tv" ? (
+                          <Minimize2 className="size-3.5" />
+                        ) : (
+                          <Maximize2 className="size-3.5" />
+                        )}
+                      </button>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-2 p-3 pt-0 text-[11px]">
                     {renderCardField("q2_1", "Number of TVs", overview.tvCount)}
                     {renderCardField("q2_3", "Main TV Brand", overview.mainTvBrand)}
                     {renderCardField("q2_23", "Internet Type", overview.internetType)}
@@ -933,7 +1015,6 @@ export default function ManageHouseholdPage() {
                     {renderCardField("q2_25", "Internet Stability", overview.internetStable)}
                   </CardContent>
                 </Card>
-                )}
               </div>
 
               {/* 4. Complete Household Questionnaire (Below Overview & Info) */}
