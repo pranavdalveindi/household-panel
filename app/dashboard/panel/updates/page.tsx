@@ -6,8 +6,6 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Loader2,
-  RefreshCw,
   Shield,
   Users,
   Search,
@@ -16,6 +14,8 @@ import {
   Clock,
   Trash2,
 } from "lucide-react";
+import { RefreshControl } from "@/components/refresh-control";
+import { TableSkeleton, ValueSkeleton } from "@/components/skeletons";
 import { api } from "@/lib/api";
 import {
   Card,
@@ -214,14 +214,18 @@ export default function PanelUpdatesPage() {
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [envFilter, setEnvFilter] = useState<string>("ALL");
 
-  const loadUpdates = async () => {
-    setLoading(true);
-    setError(null);
+  const loadUpdates = async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const res = await api.getPanelUpdates();
       const data = Array.isArray(res?.rows) ? res.rows : [];
       setRows(data);
+      setError(null);
     } catch (err) {
+      if (silent) throw err;
       setError(err instanceof Error ? err.message : "Unable to load panel updates.");
     } finally {
       setLoading(false);
@@ -326,8 +330,8 @@ export default function PanelUpdatesPage() {
     <div className="space-y-6 pb-12 font-sans">
       {/* ── Header ── */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between border-b pb-4">
-        <div>
-          <div className="flex items-center gap-2.5">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
               Panel Updates (Retired Households)
             </h1>
@@ -340,15 +344,12 @@ export default function PanelUpdatesPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void loadUpdates()}
-          disabled={loading}
-          className="inline-flex items-center gap-1.5 self-start rounded-lg border bg-card px-3.5 py-2 text-xs font-semibold text-card-foreground shadow-sm hover:bg-accent transition-colors disabled:opacity-50 sm:self-auto"
-        >
-          <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} />
-          Refresh Updates
-        </button>
+        <RefreshControl
+          id="updates"
+          onRefresh={loadUpdates}
+          loading={loading}
+          label="Refresh Updates"
+        />
       </div>
 
       {/* ── Error Banner ── */}
@@ -367,7 +368,7 @@ export default function PanelUpdatesPage() {
             <Archive className="size-3.5 text-muted-foreground" />
           </CardHeader>
           <CardContent className="p-3 pt-0">
-            <div className="text-xl font-bold text-foreground">{stats.total.toLocaleString()}</div>
+            <div className="text-xl font-bold text-foreground">{loading ? <ValueSkeleton /> : stats.total.toLocaleString()}</div>
             <p className="text-[10px] text-muted-foreground mt-0.5 truncate">Logged in updates</p>
           </CardContent>
         </Card>
@@ -379,7 +380,7 @@ export default function PanelUpdatesPage() {
           </CardHeader>
           <CardContent className="p-3 pt-0">
             <div className="text-xl font-bold text-slate-700 dark:text-slate-300">
-              {stats.retired.toLocaleString()}
+              {loading ? <ValueSkeleton /> : stats.retired.toLocaleString()}
             </div>
             <p className="text-[10px] text-muted-foreground mt-0.5 truncate">Status = RETIRED</p>
           </CardContent>
@@ -392,7 +393,7 @@ export default function PanelUpdatesPage() {
           </CardHeader>
           <CardContent className="p-3 pt-0">
             <div className="text-xl font-bold text-foreground">
-              {stats.membersAffected.toLocaleString()}
+              {loading ? <ValueSkeleton /> : stats.membersAffected.toLocaleString()}
             </div>
             <p className="text-[10px] text-muted-foreground mt-0.5 truncate">Individual profiles</p>
           </CardContent>
@@ -404,7 +405,7 @@ export default function PanelUpdatesPage() {
             <MapPin className="size-3.5 text-muted-foreground" />
           </CardHeader>
           <CardContent className="p-3 pt-0">
-            <div className="text-xl font-bold text-foreground">{stats.uniqueRegions}</div>
+            <div className="text-xl font-bold text-foreground">{loading ? <ValueSkeleton /> : stats.uniqueRegions}</div>
             <p className="text-[10px] text-muted-foreground mt-0.5 truncate">Armenian regions</p>
           </CardContent>
         </Card>
@@ -412,10 +413,11 @@ export default function PanelUpdatesPage() {
 
       {/* ── Table Card ── */}
       {loading ? (
-        <div className="flex min-h-60 flex-col items-center justify-center gap-2">
-          <Loader2 className="size-6 animate-spin text-primary" />
-          <p className="text-sm text-muted-foreground">Loading updates from RDS...</p>
-        </div>
+        <Card className="shadow-sm">
+          <CardContent className="p-0">
+            <TableSkeleton columns={7} />
+          </CardContent>
+        </Card>
       ) : (
         <Card className="shadow-sm">
           <CardHeader className="pb-3 border-b">

@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Download, Loader2, RefreshCw, Search } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Download, Search } from "lucide-react";
+import { RefreshControl } from "@/components/refresh-control";
+import { TableSkeleton } from "@/components/skeletons";
 import { api } from "@/lib/api";
 import {
   Card,
@@ -64,23 +66,31 @@ export function IncentiveSummary() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [yearFilter, setYearFilter] = useState<string>("ALL");
-  const [refreshKey, setRefreshKey] = useState(0);
+
+  const requestId = useRef(0);
+  const loadIncentives = useCallback(async (silent = false) => {
+    const id = ++requestId.current;
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
+    try {
+      const data = await api.getIncentivePayments();
+      if (id !== requestId.current) return;
+      setRawRows(Array.isArray(data) ? data : []);
+      setError(null);
+    } catch (err: unknown) {
+      if (id !== requestId.current) return;
+      if (silent) throw err;
+      setError(err instanceof Error ? err.message : "Failed to load incentive summary");
+    } finally {
+      if (id === requestId.current) setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    setLoading(true);
-    setError(null);
-    api
-      .getIncentivePayments()
-      .then((data: RawIncentiveRow[]) => {
-        setRawRows(Array.isArray(data) ? data : []);
-      })
-      .catch((err: unknown) => {
-        setError(
-          err instanceof Error ? err.message : "Failed to load incentive summary"
-        );
-      })
-      .finally(() => setLoading(false));
-  }, [refreshKey]);
+    void loadIncentives();
+  }, [loadIncentives]);
 
   const distinctYears = useMemo(() => {
     const set = new Set<number>();
@@ -176,18 +186,11 @@ export function IncentiveSummary() {
               </Button>
             )}
 
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-1.5"
-              onClick={() => setRefreshKey((k) => k + 1)}
-              disabled={loading}
-            >
-              <RefreshCw
-                className={`size-3.5 ${loading ? "animate-spin" : ""}`}
-              />
-              Refresh
-            </Button>
+            <RefreshControl
+              id="incentive-summary"
+              onRefresh={loadIncentives}
+              loading={loading}
+            />
           </div>
         </div>
 
@@ -220,9 +223,7 @@ export function IncentiveSummary() {
 
       <CardContent className="p-0">
         {loading ? (
-          <div className="flex items-center justify-center py-20">
-            <Loader2 className="size-6 animate-spin text-muted-foreground" />
-          </div>
+          <TableSkeleton columns={8} />
         ) : error ? (
           <div className="flex flex-col items-center justify-center gap-2 py-20 text-destructive">
             <p className="text-sm font-medium">Failed to load data</p>

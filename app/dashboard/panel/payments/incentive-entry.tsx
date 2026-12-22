@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   AlertCircle,
 } from "lucide-react";
+import { TableSkeleton } from "@/components/skeletons";
 import { api } from "@/lib/api";
 import {
   Card,
@@ -443,9 +444,7 @@ export function MonthlyIncentiveEntry() {
               Select an HHID above to view existing incentive entries.
             </div>
           ) : loadingSummary ? (
-            <div className="flex items-center justify-center py-12">
-              <Loader2 className="size-5 animate-spin text-muted-foreground" />
-            </div>
+            <TableSkeleton rows={3} columns={8} />
           ) : existingRows.length === 0 ? (
             <div className="flex items-center justify-center py-12 text-sm text-muted-foreground">
               No incentive entries found for {selectedHhid} in {selectedYear}.

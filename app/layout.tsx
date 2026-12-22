@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={cn("h-full antialiased font-sans")}>
+    <html lang="en" suppressHydrationWarning className={cn("h-full antialiased font-sans")}>
       <head>
         <script
           dangerouslySetInnerHTML={{

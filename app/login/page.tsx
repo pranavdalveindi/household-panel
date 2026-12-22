@@ -9,8 +9,6 @@ import {
   Loader2,
   ShieldCheck,
   AlertCircle,
-  Sun,
-  Moon,
   MapPin,
   Fingerprint,
   Lock,
@@ -94,7 +92,6 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [currentYear, setCurrentYear] = useState<number>(2026);
 
   // Interactive Map State
@@ -104,25 +101,12 @@ export default function LoginPage() {
   useEffect(() => {
     setCurrentYear(new Date().getFullYear());
 
-    const savedTheme = localStorage.getItem("indirex_theme") as "dark" | "light" | null;
-    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    const initialTheme =
-      savedTheme === "light" || savedTheme === "dark"
-        ? savedTheme
-        : prefersDark
-        ? "dark"
-        : "light";
-
-    setTheme(initialTheme);
-    document.documentElement.classList.toggle("dark", initialTheme === "dark");
-    document.documentElement.style.colorScheme = initialTheme === "dark" ? "dark" : "light";
-
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       const reason = params.get("reason");
       const err = params.get("error");
       if (reason === "timeout") {
-        setError("Your session timed out after 2 hours. Please log in again to continue.");
+        setError("Session expired. Please log in again.");
       } else if (err === "invalid_role") {
         setError("Access restricted. Only accounts with the developer or admin role are permitted.");
       } else if (err === "unauthorized") {
@@ -138,14 +122,6 @@ export default function LoginPage() {
     }, 3200);
     return () => clearInterval(interval);
   }, [isPaused]);
-
-  const toggleTheme = () => {
-    const nextTheme = theme === "dark" ? "light" : "dark";
-    setTheme(nextTheme);
-    localStorage.setItem("indirex_theme", nextTheme);
-    document.documentElement.classList.toggle("dark", nextTheme === "dark");
-    document.documentElement.style.colorScheme = nextTheme === "dark" ? "dark" : "light";
-  };
 
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -173,60 +149,25 @@ export default function LoginPage() {
     }
   }
 
-  const isDark = theme === "dark";
   const activeRegion = ARMENIA_REGIONS[selectedIdx];
   const coreAnchor = { x: 295, y: 185 };
 
+  // Theme comes from the "dark" class set by the inline script in app/layout.tsx,
+  // so colors here use the light:/dark: variants rather than React state.
   return (
     <main
-      className={`relative flex min-h-screen w-full overflow-hidden transition-colors duration-300 ${
-        isDark ? "bg-[#07090F] text-white" : "bg-[#F8FAFC] text-slate-900"
-      }`}
+      className="relative flex min-h-screen w-full overflow-hidden transition-colors duration-300 light:bg-[#F8FAFC] light:text-slate-900 dark:bg-[#07090F] dark:text-white"
     >
-      {/* Theme Toggle */}
-      <div className="absolute top-6 right-6 z-50">
-        <button
-          type="button"
-          onClick={toggleTheme}
-          aria-label="Toggle theme"
-          className={`flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-medium backdrop-blur-md transition-all shadow-sm ${
-            isDark
-              ? "border border-white/10 bg-white/5 text-neutral-200 hover:bg-white/10"
-              : "border border-slate-200 bg-white/90 text-slate-700 hover:bg-white"
-          }`}
-        >
-          {isDark ? (
-            <>
-              <Sun className="size-3.5 text-amber-400" />
-              <span className="hidden sm:inline">Light</span>
-            </>
-          ) : (
-            <>
-              <Moon className="size-3.5 text-indigo-600" />
-              <span className="hidden sm:inline">Dark</span>
-            </>
-          )}
-        </button>
-      </div>
-
       {/* ========================================================
           LEFT PANEL: AUTHENTICATION FORM
          ======================================================== */}
       <div
-        className={`relative z-10 flex w-full flex-col justify-between px-6 py-8 sm:px-12 md:px-16 lg:w-[45%] xl:w-[41%] transition-colors duration-300 ${
-          isDark
-            ? "bg-[#08090E] border-r border-white/[0.06]"
-            : "bg-white border-r border-slate-200"
-        }`}
+        className="relative z-10 flex w-full flex-col justify-between px-6 py-8 sm:px-12 md:px-16 lg:w-[45%] xl:w-[41%] transition-colors duration-300 light:bg-white light:border-r light:border-slate-200 dark:bg-[#08090E] dark:border-r dark:border-white/[0.06]"
       >
         {/* Header / Brand */}
         <header className="flex items-center gap-3 animate-enter">
           <div
-            className={`flex size-11 items-center justify-center rounded-xl border ${
-              isDark
-                ? "border-indigo-500/20 bg-indigo-500/10"
-                : "border-slate-200 bg-slate-50"
-            }`}
+            className="flex size-11 items-center justify-center rounded-xl border light:border-slate-200 light:bg-slate-50 dark:border-indigo-500/20 dark:bg-indigo-500/10"
           >
             <Image
               src="/indirex-icon.svg"
@@ -239,16 +180,12 @@ export default function LoginPage() {
           </div>
           <div>
             <span
-              className={`block text-xl font-bold tracking-tight leading-none ${
-                isDark ? "text-white" : "text-slate-900"
-              }`}
+              className="block text-xl font-bold tracking-tight leading-none light:text-slate-900 dark:text-white"
             >
               Indirex
             </span>
             <span
-              className={`mt-1 block text-xs font-medium ${
-                isDark ? "text-neutral-400" : "text-slate-500"
-              }`}
+              className="mt-1 block text-xs font-medium light:text-slate-500 dark:text-neutral-400"
             >
               Household Panel
             </span>
@@ -256,19 +193,15 @@ export default function LoginPage() {
         </header>
 
         {/* Form Section */}
-        <div className="mx-auto my-auto w-full max-w-sm py-12 animate-enter">
+        <div className="mx-auto my-auto w-full max-w-sm py-6 sm:py-8 animate-enter">
           <div className="mb-8">
             <h1
-              className={`text-2xl font-bold tracking-tight sm:text-3xl ${
-                isDark ? "text-white" : "text-slate-900"
-              }`}
+              className="text-2xl font-bold tracking-tight sm:text-3xl light:text-slate-900 dark:text-white"
             >
               Welcome back
             </h1>
             <p
-              className={`mt-2 text-sm ${
-                isDark ? "text-neutral-400" : "text-slate-600"
-              }`}
+              className="mt-2 text-sm light:text-slate-600 dark:text-neutral-400"
             >
               Sign in with your Inditronics credentials
             </p>
@@ -276,11 +209,7 @@ export default function LoginPage() {
 
           {error && (
             <div
-              className={`mb-6 flex items-start gap-2.5 rounded-xl border p-3.5 text-xs leading-relaxed ${
-                isDark
-                  ? "border-red-500/25 bg-red-500/10 text-red-300"
-                  : "border-red-200 bg-red-50 text-red-700"
-              }`}
+              className="mb-6 flex items-start gap-2.5 rounded-xl border p-3.5 text-xs leading-relaxed light:border-red-200 light:bg-red-50 light:text-red-700 dark:border-red-500/25 dark:bg-red-500/10 dark:text-red-300"
             >
               <AlertCircle className="mt-0.5 size-4 shrink-0 text-red-500" />
               <span>{error}</span>
@@ -291,9 +220,7 @@ export default function LoginPage() {
             <div className="space-y-1.5">
               <label
                 htmlFor="email"
-                className={`block text-xs font-medium ${
-                  isDark ? "text-neutral-300" : "text-slate-700"
-                }`}
+                className="block text-xs font-medium light:text-slate-700 dark:text-neutral-300"
               >
                 Work Email
               </label>
@@ -306,20 +233,14 @@ export default function LoginPage() {
                 required
                 autoComplete="email"
                 disabled={loading}
-                className={`w-full rounded-lg border px-3.5 py-2.5 text-sm outline-none transition-all focus:ring-2 disabled:opacity-50 ${
-                  isDark
-                    ? "border-[#1F2436] bg-[#10131D] text-white placeholder-neutral-500 focus:border-indigo-500 focus:ring-indigo-500/20"
-                    : "border-slate-300 bg-white text-slate-900 placeholder-slate-400 shadow-sm focus:border-indigo-600 focus:ring-indigo-500/20"
-                }`}
+                className="w-full rounded-lg border px-3.5 py-2.5 text-sm outline-none transition-all focus:ring-2 disabled:opacity-50 light:border-slate-300 light:bg-white light:text-slate-900 light:placeholder-slate-400 light:shadow-sm light:focus:border-indigo-600 light:focus:ring-indigo-500/20 dark:border-[#1F2436] dark:bg-[#10131D] dark:text-white dark:placeholder-neutral-500 dark:focus:border-indigo-500 dark:focus:ring-indigo-500/20"
               />
             </div>
 
             <div className="space-y-1.5">
               <label
                 htmlFor="password"
-                className={`block text-xs font-medium ${
-                  isDark ? "text-neutral-300" : "text-slate-700"
-                }`}
+                className="block text-xs font-medium light:text-slate-700 dark:text-neutral-300"
               >
                 Password
               </label>
@@ -333,21 +254,13 @@ export default function LoginPage() {
                   required
                   autoComplete="current-password"
                   disabled={loading}
-                  className={`w-full rounded-lg border px-3.5 py-2.5 pr-11 text-sm outline-none transition-all focus:ring-2 disabled:opacity-50 ${
-                    isDark
-                      ? "border-[#1F2436] bg-[#10131D] text-white placeholder-neutral-500 focus:border-indigo-500 focus:ring-indigo-500/20"
-                      : "border-slate-300 bg-white text-slate-900 placeholder-slate-400 shadow-sm focus:border-indigo-600 focus:ring-indigo-500/20"
-                  }`}
+                  className="w-full rounded-lg border px-3.5 py-2.5 pr-11 text-sm outline-none transition-all focus:ring-2 disabled:opacity-50 light:border-slate-300 light:bg-white light:text-slate-900 light:placeholder-slate-400 light:shadow-sm light:focus:border-indigo-600 light:focus:ring-indigo-500/20 dark:border-[#1F2436] dark:bg-[#10131D] dark:text-white dark:placeholder-neutral-500 dark:focus:border-indigo-500 dark:focus:ring-indigo-500/20"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
-                  className={`absolute right-3.5 top-1/2 -translate-y-1/2 transition-colors ${
-                    isDark
-                      ? "text-neutral-400 hover:text-neutral-200"
-                      : "text-slate-400 hover:text-slate-700"
-                  }`}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 transition-colors light:text-slate-400 light:hover:text-slate-700 dark:text-neutral-400 dark:hover:text-neutral-200"
                   tabIndex={-1}
                 >
                   {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
@@ -363,7 +276,7 @@ export default function LoginPage() {
               {loading ? (
                 <>
                   <Loader2 className="size-4 animate-spin" />
-                  <span>Authenticating...</span>
+                  <span>Logging in...</span>
                 </>
               ) : (
                 <span>Sign In</span>
@@ -372,9 +285,7 @@ export default function LoginPage() {
           </form>
 
           <div
-            className={`mt-8 flex items-center justify-center gap-2 text-xs ${
-              isDark ? "text-neutral-500" : "text-slate-500"
-            }`}
+            className="mt-8 flex items-center justify-center gap-2 text-xs light:text-slate-500 dark:text-neutral-500"
           >
             <ShieldCheck className="size-3.5 text-indigo-500" />
             <span>Restricted to authorized @inditronics.com staff</span>
@@ -383,9 +294,7 @@ export default function LoginPage() {
 
         {/* Footer */}
         <footer
-          className={`text-center text-xs sm:text-left ${
-            isDark ? "text-neutral-600" : "text-slate-500"
-          }`}
+          className="text-center text-xs sm:text-left light:text-slate-500 dark:text-neutral-600"
         >
           © {currentYear} Inditronics Pvt Ltd. All rights reserved.
         </footer>
@@ -397,29 +306,19 @@ export default function LoginPage() {
       <div
         onMouseEnter={() => setIsPaused(true)}
         onMouseLeave={() => setIsPaused(false)}
-        className={`relative hidden flex-1 overflow-hidden md:flex flex-col justify-center px-8 lg:px-12 xl:px-16 transition-colors duration-300 ${
-          isDark
-            ? "bg-[#05070E]"
-            : "bg-gradient-to-br from-slate-50 via-indigo-50/50 to-sky-50/60"
-        }`}
+        className="relative hidden min-w-0 flex-1 overflow-hidden lg:flex flex-col justify-center px-8 py-6 lg:px-12 xl:px-16 transition-colors duration-300 light:bg-gradient-to-br light:from-slate-50 light:via-indigo-50/50 light:to-sky-50/60 dark:bg-[#05070E]"
       >
         {/* Ambient Glows */}
         <div
-          className={`animate-aurora pointer-events-none absolute -top-28 right-8 size-96 rounded-full blur-3xl ${
-            isDark ? "bg-indigo-600/20" : "bg-indigo-300/35"
-          }`}
+          className="animate-aurora pointer-events-none absolute -top-28 right-8 size-96 rounded-full blur-3xl light:bg-indigo-300/35 dark:bg-indigo-600/20"
         />
         <div
-          className={`animate-aurora pointer-events-none absolute -bottom-28 left-8 size-96 rounded-full blur-3xl ${
-            isDark ? "bg-emerald-500/10" : "bg-sky-300/35"
-          }`}
+          className="animate-aurora pointer-events-none absolute -bottom-28 left-8 size-96 rounded-full blur-3xl light:bg-sky-300/35 dark:bg-emerald-500/10"
         />
 
         {/* Subtle Coordinate Grid */}
         <div
-          className={`pointer-events-none absolute inset-0 ${
-            isDark ? "opacity-[0.06]" : "opacity-[0.1]"
-          }`}
+          className="pointer-events-none absolute inset-0 light:opacity-[0.1] dark:opacity-[0.06]"
           style={{
             backgroundImage:
               "linear-gradient(to right, #6366f1 1px, transparent 1px), linear-gradient(to bottom, #6366f1 1px, transparent 1px)",
@@ -432,27 +331,19 @@ export default function LoginPage() {
           {/* Header */}
           <div className="space-y-2">
             <div
-              className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium ${
-                isDark
-                  ? "border-indigo-500/30 bg-indigo-500/10 text-indigo-300"
-                  : "border-indigo-200 bg-white text-indigo-700 shadow-xs"
-              }`}
+              className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium light:border-indigo-200 light:bg-white light:text-indigo-700 light:shadow-xs dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-300"
             >
               <MapPin className="size-3.5 text-indigo-500" />
               <span>Armenia Regional Telemetry Network</span>
             </div>
 
             <h2
-              className={`text-2xl lg:text-3xl xl:text-4xl font-bold tracking-tight ${
-                isDark ? "text-white" : "text-slate-900"
-              }`}
+              className="text-2xl lg:text-3xl xl:text-4xl font-bold tracking-tight light:text-slate-900 dark:text-white"
             >
               Connected Regional Hubs
             </h2>
             <p
-              className={`text-sm max-w-xl ${
-                isDark ? "text-neutral-400" : "text-slate-600"
-              }`}
+              className="text-sm max-w-xl light:text-slate-600 dark:text-neutral-400"
             >
               Select Yerevan, Gyumri, Vanadzor, Hrazdan, or Kapan on the map to inspect its telemetry role.
             </p>
@@ -460,31 +351,29 @@ export default function LoginPage() {
 
           {/* Map & Region Inspector Card */}
           <div
-            className={`rounded-2xl border p-5 backdrop-blur-xl shadow-2xl ${
-              isDark
-                ? "border-white/10 bg-[#0B0F1A]/85 shadow-black/50"
-                : "border-slate-200/90 bg-white/90 shadow-indigo-100/60"
-            }`}
+            className="rounded-2xl border p-5 backdrop-blur-xl shadow-2xl light:border-slate-200/90 light:bg-white/90 light:shadow-indigo-100/60 dark:border-white/10 dark:bg-[#0B0F1A]/85 dark:shadow-black/50"
           >
             {/* Armenia Vector Map */}
             <div className="relative w-full">
-              <svg viewBox="0 0 520 340" className="w-full h-auto overflow-visible">
+              <svg viewBox="0 0 520 340" className="mx-auto h-auto w-full overflow-visible lg:max-h-[max(180px,calc(100dvh-400px))]">
                 <defs>
-                  <linearGradient id="armeniaFillDark" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor="#1E293B" stopOpacity="0.88" />
-                    <stop offset="100%" stopColor="#111827" stopOpacity="0.96" />
-                  </linearGradient>
-                  <linearGradient id="armeniaFillLight" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor="#EEF2FF" stopOpacity="0.96" />
-                    <stop offset="100%" stopColor="#E0E7FF" stopOpacity="0.85" />
+                  <linearGradient id="armeniaFill" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop
+                      offset="0%"
+                      className="light:[stop-color:#EEF2FF] light:[stop-opacity:0.96] dark:[stop-color:#1E293B] dark:[stop-opacity:0.88]"
+                    />
+                    <stop
+                      offset="100%"
+                      className="light:[stop-color:#E0E7FF] light:[stop-opacity:0.85] dark:[stop-color:#111827] dark:[stop-opacity:0.96]"
+                    />
                   </linearGradient>
                 </defs>
 
                 {/* Armenia Silhouette */}
                 <polygon
                   points={ARMENIA_POLYGON}
-                  fill={isDark ? "url(#armeniaFillDark)" : "url(#armeniaFillLight)"}
-                  stroke={isDark ? "#6366F1" : "#4F46E5"}
+                  fill="url(#armeniaFill)"
+                  className="light:stroke-[#4F46E5] dark:stroke-[#6366F1]"
                   strokeWidth="1.8"
                   strokeLinejoin="round"
                 />
@@ -493,14 +382,14 @@ export default function LoginPage() {
                 <polyline
                   points="155,130 220,145 295,132 365,152"
                   fill="none"
-                  stroke={isDark ? "rgba(148,163,184,0.16)" : "rgba(79,70,229,0.15)"}
+                  className="light:stroke-[rgba(79,70,229,0.15)] dark:stroke-[rgba(148,163,184,0.16)]"
                   strokeWidth="1"
                   strokeDasharray="3 4"
                 />
                 <polyline
                   points="210,195 275,205 335,238"
                   fill="none"
-                  stroke={isDark ? "rgba(148,163,184,0.14)" : "rgba(79,70,229,0.14)"}
+                  className="light:stroke-[rgba(79,70,229,0.14)] dark:stroke-[rgba(148,163,184,0.14)]"
                   strokeWidth="1"
                   strokeDasharray="3 4"
                 />
@@ -517,7 +406,7 @@ export default function LoginPage() {
                       <path
                         d={d}
                         fill="none"
-                        stroke={isDark ? "rgba(255,255,255,0.1)" : "rgba(79,70,229,0.2)"}
+                        className="light:stroke-[rgba(79,70,229,0.2)] dark:stroke-[rgba(255,255,255,0.1)]"
                         strokeWidth="1.5"
                       />
                       <path
@@ -537,7 +426,7 @@ export default function LoginPage() {
                 <g transform={`translate(${coreAnchor.x}, ${coreAnchor.y})`}>
                   <circle
                     r="14"
-                    fill={isDark ? "#0F172A" : "#FFFFFF"}
+                    className="light:fill-[#FFFFFF] dark:fill-[#0F172A]"
                     stroke="#6366F1"
                     strokeWidth="2"
                   />
@@ -545,7 +434,7 @@ export default function LoginPage() {
                   <text
                     x="20"
                     y="4"
-                    fill={isDark ? "#A5B4FC" : "#3730A3"}
+                    className="light:fill-[#3730A3] dark:fill-[#A5B4FC]"
                     fontSize="10"
                     fontWeight="700"
                     fontFamily="monospace"
@@ -576,12 +465,10 @@ export default function LoginPage() {
                       )}
                       <circle
                         r="10"
-                        fill={
+                        className={
                           isSelected
-                            ? "#10B981"
-                            : isDark
-                            ? "#1E293B"
-                            : "#FFFFFF"
+                            ? "fill-[#10B981]"
+                            : "light:fill-white dark:fill-[#1E293B]"
                         }
                         stroke={isSelected ? "#34D399" : "#6366F1"}
                         strokeWidth="2"
@@ -593,14 +480,10 @@ export default function LoginPage() {
                       <text
                         y={labelY}
                         textAnchor="middle"
-                        fill={
+                        className={
                           isSelected
-                            ? isDark
-                              ? "#6EE7B7"
-                              : "#047857"
-                            : isDark
-                            ? "#E2E8F0"
-                            : "#1E293B"
+                            ? "light:fill-[#047857] dark:fill-[#6EE7B7]"
+                            : "light:fill-[#1E293B] dark:fill-[#E2E8F0]"
                         }
                         fontSize="10.5"
                         fontWeight={isSelected ? "700" : "600"}
@@ -615,11 +498,7 @@ export default function LoginPage() {
 
             {/* Active Region Inspector Card */}
             <div
-              className={`mt-2 rounded-xl border p-4 transition-all ${
-                isDark
-                  ? "border-white/[0.08] bg-[#111626]"
-                  : "border-slate-200 bg-slate-50"
-              }`}
+              className="mt-2 rounded-xl border p-4 transition-all light:border-slate-200 light:bg-slate-50 dark:border-white/[0.08] dark:bg-[#111626]"
             >
               <div className="flex items-start justify-between gap-4">
                 <div className="space-y-1">
@@ -629,17 +508,13 @@ export default function LoginPage() {
                     </span>
                     <span className="text-xs font-bold">{activeRegion.name}</span>
                     <span
-                      className={`font-mono text-[11px] ${
-                        isDark ? "text-indigo-400" : "text-indigo-600"
-                      }`}
+                      className="font-mono text-[11px] light:text-indigo-600 dark:text-indigo-400"
                     >
                       • {activeRegion.role}
                     </span>
                   </div>
                   <p
-                    className={`text-xs leading-relaxed ${
-                      isDark ? "text-neutral-400" : "text-slate-600"
-                    }`}
+                    className="text-xs leading-relaxed light:text-slate-600 dark:text-neutral-400"
                   >
                     {activeRegion.summary}
                   </p>
@@ -669,9 +544,7 @@ export default function LoginPage() {
                     className={`rounded-md px-2.5 py-1 font-mono text-[11px] transition-all ${
                       idx === selectedIdx
                         ? "bg-emerald-500 text-slate-950 font-semibold shadow-xs"
-                        : isDark
-                        ? "bg-white/[0.06] text-neutral-300 hover:bg-white/[0.12]"
-                        : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-100"
+                        : "light:bg-white light:text-slate-600 light:border light:border-slate-200 light:hover:bg-slate-100 dark:bg-white/[0.06] dark:text-neutral-300 dark:hover:bg-white/[0.12]"
                     }`}
                   >
                     {region.name}
@@ -683,9 +556,7 @@ export default function LoginPage() {
 
           {/* Bottom Security & Architecture Strip */}
           <div
-            className={`flex flex-wrap items-center justify-between gap-3 text-xs ${
-              isDark ? "text-neutral-400" : "text-slate-600"
-            }`}
+            className="flex flex-wrap items-center justify-between gap-3 text-xs light:text-slate-600 dark:text-neutral-400"
           >
             <div className="flex items-center gap-1.5">
               <Fingerprint className="size-3.5 text-indigo-500" />

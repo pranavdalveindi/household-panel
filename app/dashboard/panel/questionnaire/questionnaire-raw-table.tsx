@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   AlertCircle,
 } from "lucide-react";
+import { TableSkeleton } from "@/components/skeletons";
 import { api } from "@/lib/api";
 import {
   Card,
@@ -308,9 +309,7 @@ export function QuestionnaireRawTable() {
 
         <CardContent className="p-0">
           {loading ? (
-            <div className="flex items-center justify-center py-20">
-              <Loader2 className="size-6 animate-spin text-muted-foreground" />
-            </div>
+            <TableSkeleton columns={8} />
           ) : error ? (
             <div className="flex flex-col items-center justify-center gap-2 py-20 text-destructive">
               <p className="text-sm font-medium">Failed to load data</p>

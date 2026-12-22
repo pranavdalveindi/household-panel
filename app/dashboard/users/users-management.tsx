@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useRef,
   FormEvent,
   useCallback,
   useEffect,
@@ -20,11 +21,12 @@ import {
   Users,
   ShieldCheck,
   Trash2,
-  RefreshCw,
   Power,
   PowerOff,
 } from "lucide-react";
 
+import { RefreshControl } from "@/components/refresh-control";
+import { TableSkeleton, ValueSkeleton } from "@/components/skeletons";
 import { api } from "@/lib/api";
 
 const ROLES = [
@@ -69,13 +71,28 @@ export default function UsersManagement() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  const loadUsers = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  // Auto-refresh waits while a role change is unsaved or an action is running.
+  const hasPendingChanges =
+    creating ||
+    busyUserId !== null ||
+    users.some((user) => (roleDrafts[user.id] ?? "") !== (user.role ?? ""));
+  const pendingRef = useRef(hasPendingChanges);
+  useEffect(() => {
+    pendingRef.current = hasPendingChanges;
+  }, [hasPendingChanges]);
+
+  const requestId = useRef(0);
+  const loadUsers = useCallback(async (silent = false) => {
+    const id = ++requestId.current;
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
 
     try {
       // ← replaced fetch with api.getUsers
       const result = await api.getUsers();
+      if (id !== requestId.current || (silent && pendingRef.current)) return;
 
       const loadedUsers = result.users as ManagedUser[];
       setUsers(loadedUsers);
@@ -86,9 +103,11 @@ export default function UsersManagement() {
       }
       setRoleDrafts(drafts);
     } catch (err) {
+      if (id !== requestId.current) return;
+      if (silent) throw err;
       setError(err instanceof Error ? err.message : "Unable to load users.");
     } finally {
-      setLoading(false);
+      if (id === requestId.current) setLoading(false);
     }
   }, []);
 
@@ -195,15 +214,12 @@ export default function UsersManagement() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <button
-          type="button"
-          onClick={() => void loadUsers()}
-          disabled={loading}
-          className="inline-flex items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm font-medium transition-colors hover:bg-muted disabled:opacity-50"
-        >
-          <RefreshCw className="size-4" />
-          Refresh
-        </button>
+        <RefreshControl
+          id="users"
+          onRefresh={loadUsers}
+          loading={loading}
+          paused={hasPendingChanges}
+        />
       </div>
 
       {error && (
@@ -228,7 +244,7 @@ export default function UsersManagement() {
             <Users className="size-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{loading ? "—" : users.length}</div>
+            <div className="text-2xl font-bold">{loading ? <ValueSkeleton /> : users.length}</div>
             <CardDescription>Accounts registered in Supabase Auth.</CardDescription>
           </CardContent>
         </Card>
@@ -331,9 +347,7 @@ export default function UsersManagement() {
 
         <CardContent>
           {loading ? (
-            <div className="py-10 text-center text-sm text-muted-foreground">
-              Loading users...
-            </div>
+            <TableSkeleton rows={5} columns={5} className="rounded-md border" />
           ) : users.length === 0 ? (
             <div className="py-10 text-center text-sm text-muted-foreground">
               No users found.

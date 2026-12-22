@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useRef, useEffect, useMemo, useState } from "react";
 import {
   Tv,
   CheckCircle2,
   XCircle,
   Radio,
   Search,
-  RefreshCw,
   Maximize2,
   Minimize2,
   Download,
@@ -30,6 +29,13 @@ import {
   ViewershipSummary,
   ViewershipMember,
 } from "@/lib/api";
+import { RefreshControl } from "@/components/refresh-control";
+import {
+  ChartSkeleton,
+  ListSkeleton,
+  TableSkeleton,
+  ValueSkeleton,
+} from "@/components/skeletons";
 import {
   Card,
   CardContent,
@@ -62,6 +68,8 @@ export default function ViewershipPage() {
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
+  const showSkeleton = loading || refreshing;
+
   // Filters & Controls
   const [timeWindow, setTimeWindow] = useState<TimeWindow>("24h");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
@@ -77,20 +85,32 @@ export default function ViewershipPage() {
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
 
   // Fetch Viewership data
-  const fetchData = async (bypassCache: boolean = false) => {
+  const requestId = useRef(0);
+  const fetchData = async (bypassCache: boolean = false, silent: boolean = false) => {
+    // Only the newest request may update the page, so a slow response for a
+    // previous time window can't replace the current one.
+    const id = ++requestId.current;
     try {
-      if (bypassCache) setRefreshing(true);
-      else setLoading(true);
-      setError(null);
+      if (!silent) {
+        if (bypassCache) setRefreshing(true);
+        else setLoading(true);
+        setError(null);
+      }
 
       const res = await api.getPanelViewership(timeWindow, bypassCache);
+      if (id !== requestId.current) return;
       setData(res as ViewershipSummary);
+      setError(null);
     } catch (err: unknown) {
+      if (id !== requestId.current) return;
+      if (silent) throw err;
       const msg = err instanceof Error ? err.message : "Failed to load viewership data";
       setError(msg);
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (id === requestId.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   };
 
@@ -279,15 +299,11 @@ export default function ViewershipPage() {
           </div>
 
           {/* Refresh Button */}
-          <button
-            onClick={() => fetchData(true)}
-            disabled={refreshing || loading}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground shadow-sm hover:bg-muted transition-colors disabled:opacity-50"
-            title="Bypass cache and query live RDS events"
-          >
-            <RefreshCw className={`size-3.5 ${refreshing ? "animate-spin text-primary" : ""}`} />
-            <span>{refreshing ? "Querying RDS..." : "Refresh"}</span>
-          </button>
+          <RefreshControl
+            id="viewership"
+            onRefresh={(silent) => fetchData(true, silent)}
+            loading={showSkeleton}
+          />
 
           {/* TSV Export */}
           <button
@@ -329,7 +345,7 @@ export default function ViewershipPage() {
           <CardHeader className="pb-2">
             <CardDescription className="text-xs font-medium">Production Panel</CardDescription>
             <CardTitle className="text-2xl font-bold tracking-tight text-foreground">
-              {loading ? "..." : data?.total_production_households ?? 0}
+              {showSkeleton ? <ValueSkeleton /> : data?.total_production_households ?? 0}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -349,12 +365,12 @@ export default function ViewershipPage() {
               <CheckCircle2 className="size-3.5 text-emerald-600 dark:text-emerald-400" />
             </div>
             <CardTitle className="text-2xl font-bold tracking-tight text-emerald-700 dark:text-emerald-300">
-              {loading ? "..." : data?.positive_viewership_count ?? 0}
+              {showSkeleton ? <ValueSkeleton /> : data?.positive_viewership_count ?? 0}
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-              {loading ? "..." : `${data?.positive_pct ?? 0}% positive`}
+              {showSkeleton ? <ValueSkeleton className="h-3" /> : `${data?.positive_pct ?? 0}% positive`}
             </div>
           </CardContent>
         </Card>
@@ -367,13 +383,13 @@ export default function ViewershipPage() {
               <XCircle className="size-3.5 text-muted-foreground" />
             </div>
             <CardTitle className="text-2xl font-bold tracking-tight text-foreground">
-              {loading ? "..." : data?.negative_viewership_count ?? 0}
+              {showSkeleton ? <ValueSkeleton /> : data?.negative_viewership_count ?? 0}
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-[11px] text-muted-foreground font-medium">
-              {loading
-                ? "..."
+              {showSkeleton
+                ? <ValueSkeleton className="h-3" />
                 : `${(
                     100 - (Number(data?.positive_pct) || 0)
                   ).toFixed(1)}% inactive / off`}
@@ -391,7 +407,7 @@ export default function ViewershipPage() {
               <ImageIcon className="size-3.5 text-blue-600 dark:text-blue-400" />
             </div>
             <CardTitle className="text-2xl font-bold tracking-tight text-blue-700 dark:text-blue-300">
-              {loading ? "..." : data?.image_positive_count ?? 0}
+              {showSkeleton ? <ValueSkeleton /> : data?.image_positive_count ?? 0}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -411,7 +427,7 @@ export default function ViewershipPage() {
               <Volume2 className="size-3.5 text-teal-600 dark:text-teal-400" />
             </div>
             <CardTitle className="text-2xl font-bold tracking-tight text-teal-700 dark:text-teal-300">
-              {loading ? "..." : data?.audio_positive_count ?? 0}
+              {showSkeleton ? <ValueSkeleton /> : data?.audio_positive_count ?? 0}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -431,7 +447,7 @@ export default function ViewershipPage() {
               <Sparkles className="size-3.5 text-indigo-600 dark:text-indigo-400" />
             </div>
             <CardTitle className="text-2xl font-bold tracking-tight text-indigo-700 dark:text-indigo-300">
-              {loading ? "..." : data?.dual_positive_count ?? 0}
+              {showSkeleton ? <ValueSkeleton /> : data?.dual_positive_count ?? 0}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -461,10 +477,8 @@ export default function ViewershipPage() {
               </div>
             </CardHeader>
             <CardContent>
-              {loading ? (
-                <div className="flex h-56 items-center justify-center text-xs text-muted-foreground">
-                  Loading regional analytics...
-                </div>
+              {showSkeleton ? (
+                <ChartSkeleton />
               ) : (
                 <div className="h-56 w-full">
                   <ResponsiveContainer width="100%" height="100%">
@@ -518,10 +532,8 @@ export default function ViewershipPage() {
               </div>
             </CardHeader>
             <CardContent>
-              {loading ? (
-                <div className="flex h-56 items-center justify-center text-xs text-muted-foreground">
-                  Loading top channels...
-                </div>
+              {showSkeleton ? (
+                <ListSkeleton className="h-56 overflow-hidden" />
               ) : (
                 <div className="space-y-2.5 max-h-56 overflow-y-auto pr-1">
                   {(data?.top_channels || []).slice(0, 6).map((ch, idx) => {
@@ -611,7 +623,7 @@ export default function ViewershipPage() {
             </div>
 
             {/* Status Filter */}
-            <div className="flex items-center rounded-md border border-border bg-background p-0.5 text-xs">
+            <div className="flex flex-wrap items-center rounded-md border border-border bg-background p-0.5 text-xs">
               {(
                 [
                   { id: "ALL", label: "All Statuses" },
@@ -692,16 +704,15 @@ export default function ViewershipPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {loading && (
+                {showSkeleton && (
                   <tr>
-                    <td colSpan={9} className="py-12 text-center text-xs text-muted-foreground">
-                      <RefreshCw className="size-5 animate-spin mx-auto mb-2 text-primary" />
-                      Loading live viewership status from RDS...
+                    <td colSpan={9} className="p-0">
+                      <TableSkeleton columns={8} />
                     </td>
                   </tr>
                 )}
 
-                {!loading && filteredHouseholds.length === 0 && (
+                {!showSkeleton && filteredHouseholds.length === 0 && (
                   <tr>
                     <td colSpan={9} className="py-12 text-center text-xs text-muted-foreground">
                       No production households match the selected filters.
@@ -709,7 +720,7 @@ export default function ViewershipPage() {
                   </tr>
                 )}
 
-                {!loading &&
+                {!showSkeleton &&
                   filteredHouseholds.map((hh) => {
                     const isExpanded = expandedHhid === hh.hhid;
 

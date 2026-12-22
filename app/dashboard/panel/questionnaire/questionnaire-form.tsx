@@ -8,6 +8,7 @@ import {
   AlertCircle,
   Search,
 } from "lucide-react";
+import { FormSkeleton } from "@/components/skeletons";
 import { api } from "@/lib/api";
 import {
   Card,
@@ -236,11 +237,7 @@ export function QuestionnaireForm({
 
   if (loadingSchema) {
     return (
-      <Card>
-        <CardContent className="flex items-center justify-center py-20">
-          <Loader2 className="size-6 animate-spin text-muted-foreground" />
-        </CardContent>
-      </Card>
+      <FormSkeleton />
     );
   }
 

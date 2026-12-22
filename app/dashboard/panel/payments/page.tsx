@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CreditCard,
   Loader2,
-  RefreshCw,
   Download,
   Search,
   ArrowUpDown,
@@ -20,6 +19,8 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
+import { RefreshControl } from "@/components/refresh-control";
+import { TableSkeleton, ValueSkeleton } from "@/components/skeletons";
 import { api } from "@/lib/api";
 import { MonthlyIncentiveEntry } from "./incentive-entry";
 import { IncentiveSummary } from "./incentive-summary";
@@ -177,7 +178,6 @@ export default function HouseholdPaymentsPage() {
   const [rows, setRows] = useState<PaymentRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [refreshKey, setRefreshKey] = useState(0);
 
   const [search, setSearch] = useState("");
   const [stateFilter, setStateFilter] = useState<string>("ALL");
@@ -203,21 +203,31 @@ export default function HouseholdPaymentsPage() {
   const [savingId, setSavingId] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  useEffect(() => {
-    setLoading(true);
-    setError(null);
+  const requestId = useRef(0);
+  const loadPayments = useCallback(async (silent = false) => {
+    const id = ++requestId.current;
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
+    try {
+      const data = await api.getPanelPayments();
+      if (id !== requestId.current) return;
+      setRows(Array.isArray(data) ? data : []);
+      setError(null);
+    } catch (err: unknown) {
+      if (id !== requestId.current) return;
+      if (silent) throw err;
+      setError(err instanceof Error ? err.message : "Failed to load data");
+    } finally {
+      // A save can supersede a manual refresh, which must still end its loading state.
+      if (!silent || id === requestId.current) setLoading(false);
+    }
+  }, []);
 
-    api
-      .getPanelPayments()
-      .then((data: PaymentRow[]) => {
-        setRows(Array.isArray(data) ? data : []);
-        setLoading(false);
-      })
-      .catch((err: unknown) => {
-        setError(err instanceof Error ? err.message : "Failed to load data");
-        setLoading(false);
-      });
-  }, [refreshKey]);
+  useEffect(() => {
+    void loadPayments();
+  }, [loadPayments]);
 
   const distinctStates = useMemo(() => {
     const set = new Set<string>();
@@ -384,6 +394,9 @@ export default function HouseholdPaymentsPage() {
         quarterly_performance: quarterlyVal,
       });
 
+      // Drop any refresh that started before this save; its rows are out of date.
+      requestId.current++;
+
       // Patch local display state using the values we sent (the response is from
       // hh_incentive_payments and has different column names, so we use draft directly)
       setRows((prev) =>
@@ -471,18 +484,12 @@ export default function HouseholdPaymentsPage() {
             </Button>
           )}
           {activeTab === "overview" && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-1.5"
-              onClick={() => setRefreshKey((k) => k + 1)}
-              disabled={loading}
-            >
-              <RefreshCw
-                className={`size-3.5 ${loading ? "animate-spin" : ""}`}
-              />
-              Refresh
-            </Button>
+            <RefreshControl
+              id="payments"
+              onRefresh={loadPayments}
+              loading={loading}
+              paused={editingId !== null || savingId !== null}
+            />
           )}
         </div>
       </div>
@@ -542,7 +549,7 @@ export default function HouseholdPaymentsPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
-              {loading ? "—" : filteredRows.length.toLocaleString()}
+              {loading ? <ValueSkeleton /> : filteredRows.length.toLocaleString()}
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
               {rows.length !== filteredRows.length
@@ -561,7 +568,7 @@ export default function HouseholdPaymentsPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
-              {loading ? "—" : formatMoney(totals.incentive)}
+              {loading ? <ValueSkeleton /> : formatMoney(totals.incentive)}
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
               Sum of incentive
@@ -578,7 +585,7 @@ export default function HouseholdPaymentsPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
-              {loading ? "—" : formatMoney(totals.oneTimeBonus)}
+              {loading ? <ValueSkeleton /> : formatMoney(totals.oneTimeBonus)}
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
               Sum of one-time bonus
@@ -595,7 +602,7 @@ export default function HouseholdPaymentsPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
-              {loading ? "—" : formatMoney(totals.quarterly)}
+              {loading ? <ValueSkeleton /> : formatMoney(totals.quarterly)}
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
               Sum of quarterly performance
@@ -676,9 +683,7 @@ export default function HouseholdPaymentsPage() {
 
         <CardContent className="p-0">
           {loading ? (
-            <div className="flex items-center justify-center py-20">
-              <Loader2 className="size-6 animate-spin text-muted-foreground" />
-            </div>
+            <TableSkeleton columns={10} />
           ) : error ? (
             <div className="flex flex-col items-center justify-center gap-2 py-20 text-destructive">
               <p className="text-sm font-medium">Failed to load data</p>

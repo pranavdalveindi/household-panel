@@ -21,7 +21,6 @@ import {
 import {
   AlertTriangle,
   Loader2,
-  RefreshCw,
   X,
   TrendingDown,
   Target,
@@ -48,6 +47,8 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { RefreshControl } from "@/components/refresh-control";
+import { PanelSkeleton } from "@/components/skeletons";
 import { api } from "@/lib/api";
 import type ExcelJS from "exceljs";
 
@@ -208,8 +209,14 @@ function SummaryCards({
   trainingCount: number;
   onUnclassifiedClick?: () => void;
 }) {
+  // Share of the overall target (400 households), e.g. "55.5% of 400".
+  const pctOfTarget = (count: number) =>
+    totalTarget > 0
+      ? `${Number(((count / totalTarget) * 100).toFixed(1))}% of ${totalTarget.toLocaleString()}`
+      : "—";
+
   return (
-    <div  className="auto-rows-[160px] grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+    <div className="grid auto-rows-[minmax(160px,auto)] gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
       {/* Total Target */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -218,7 +225,7 @@ function SummaryCards({
         </CardHeader>
         <CardContent>
           <div className="text-2xl font-bold">{totalTarget.toLocaleString()}</div>
-          <CardDescription className="mt-1">Master target households</CardDescription>
+          <CardDescription className="mt-1">{pctOfTarget(totalTarget)}</CardDescription>
         </CardContent>
       </Card>
 
@@ -234,7 +241,7 @@ function SummaryCards({
           <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
             {productionCount.toLocaleString()}
           </div>
-          <CardDescription className="mt-1">Live production households</CardDescription>
+          <CardDescription className="mt-1">{pctOfTarget(productionCount)}</CardDescription>
         </CardContent>
       </Card>
 
@@ -250,7 +257,7 @@ function SummaryCards({
           <div className="text-2xl font-bold text-cyan-600 dark:text-cyan-400">
             {installedCount.toLocaleString()}
           </div>
-          <CardDescription className="mt-1">Installed stage</CardDescription>
+          <CardDescription className="mt-1">{pctOfTarget(installedCount)}</CardDescription>
         </CardContent>
       </Card>
 
@@ -266,7 +273,7 @@ function SummaryCards({
           <div className="text-2xl font-bold text-blue-600 dark:text-blue-400">
             {trainingCount.toLocaleString()}
           </div>
-          <CardDescription className="mt-1">Training 1 & 2 stages</CardDescription>
+          <CardDescription className="mt-1">{pctOfTarget(trainingCount)}</CardDescription>
         </CardContent>
       </Card>
 
@@ -282,7 +289,7 @@ function SummaryCards({
           <div className="text-2xl font-bold text-rose-600 dark:text-rose-400">
             {totalShortfall.toLocaleString()}
           </div>
-          <CardDescription className="mt-1">Target vs Production</CardDescription>
+          <CardDescription className="mt-1">{pctOfTarget(totalShortfall)}</CardDescription>
         </CardContent>
       </Card>
 
@@ -311,7 +318,7 @@ function SummaryCards({
               </span>
             )}
           </div>
-          <CardDescription className="mt-1">Missing SEC or MOSR</CardDescription>
+          <CardDescription className="mt-1">{pctOfTarget(unclassifiedCount)}</CardDescription>
         </CardContent>
       </Card>
     </div>
@@ -1910,22 +1917,27 @@ export default function PanelPage() {
     mosr: number;
   } | null>(null);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const loadData = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
 
     try {
       // 1. Fetch Summary, Heatmap, and Unclassified concurrently
       const [summaryRes, heatmapRes, unclassifiedRes] = await Promise.all([
         api.getPanelSummary().catch((e) => {
+          if (silent) throw e;
           console.warn("getPanelSummary error:", e);
           return null;
         }),
         api.getPanelHeatmap().catch((e) => {
+          if (silent) throw e;
           console.warn("getPanelHeatmap error:", e);
           return null;
         }),
         api.getPanelUnclassified().catch((e) => {
+          if (silent) throw e;
           console.warn("getPanelUnclassified error:", e);
           return null;
         }),
@@ -2018,7 +2030,9 @@ export default function PanelPage() {
         );
         setRegionPreviews(previewData);
       }
+      setError(null);
     } catch (err) {
+      if (silent) throw err;
       console.error("Failed to load panel data:", err);
       setError(err instanceof Error ? err.message : "Unable to load panel data.");
     } finally {
@@ -2108,15 +2122,7 @@ export default function PanelPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Panel Management</h1>
         </div>
-        <button
-          type="button"
-          onClick={() => void loadData()}
-          disabled={loading}
-          className="inline-flex items-center gap-1.5 self-start rounded-md border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-muted disabled:opacity-50 sm:self-auto"
-        >
-          <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} />
-          Refresh
-        </button>
+        <RefreshControl id="panel" onRefresh={loadData} loading={loading} />
       </div>
 
       {/* Error Alert */}
@@ -2132,10 +2138,7 @@ export default function PanelPage() {
 
       {/* Loading state */}
       {loading ? (
-        <div className="flex min-h-60 flex-col items-center justify-center gap-2">
-          <Loader2 className="size-6 animate-spin text-primary" />
-          <p className="text-sm text-muted-foreground">Loading panel data...</p>
-        </div>
+        <PanelSkeleton />
       ) : (
         <>
           {/* Section 1: Summary Cards */}
@@ -4551,7 +4554,7 @@ function InstalledHouseholdsTable({
       <Card
         className={`overflow-hidden border border-border shadow-sm transition-all duration-200 ${
           isExtended
-            ? "fixed inset-2 sm:inset-4 md:inset-6 z-50 flex flex-col bg-card shadow-2xl rounded-xl border-2 border-blue-500/40"
+            ? "fixed inset-2 z-50 flex flex-col gap-0 py-0 bg-card shadow-2xl rounded-xl border-2 border-blue-500/40"
             : ""
         }`}
       >
@@ -4621,7 +4624,7 @@ function InstalledHouseholdsTable({
         </div>
 
         {/* Top Header Row 2: Slot Filter, Search & Action Buttons */}
-        <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between border-b bg-background text-xs shrink-0">
+        <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between border-b bg-background text-xs shrink-0">
           {/* Left: Slot filter */}
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="flex items-center gap-1.5 text-muted-foreground">
@@ -4688,8 +4691,8 @@ function InstalledHouseholdsTable({
           </div>
 
           {/* Right: Search, Copy TSV, CSV, Extended */}
-          <div className="flex items-center gap-2">
-            <div className="relative w-40 md:w-48">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative w-full sm:w-40 md:w-48">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
               <Input
                 type="text"
@@ -4829,7 +4832,18 @@ function InstalledHouseholdsTable({
           isExtended ? "flex-1 min-h-0 overflow-y-auto" : ""
         }`}
       >
-        <table className="w-full min-w-[1280px] border-collapse text-xs font-sans">
+        {/* Extended view: text scales with screen width and rows stretch to fill the height */}
+        <table
+          className={`w-full min-w-[1280px] border-collapse font-sans ${
+            isExtended
+              ? `[&_td]:py-1.5 [&_th]:py-1.5 ${
+                  isTripletView
+                    ? "[&_td]:text-[clamp(13px,0.82vw,22px)] [&_th]:text-[clamp(11px,0.64vw,18px)] [&_td:not(:first-child)]:px-0.5 [&_th:not(:first-child)]:px-0.5"
+                    : "[&_td]:text-[clamp(16px,1.15vw,28px)] [&_th]:text-[clamp(15px,1vw,24px)]"
+                } ${sortedRows.length > 5 ? "h-full" : ""}`
+              : "text-xs"
+          }`}
+        >
           <thead className={isExtended ? "sticky top-0 z-30 shadow-xs" : undefined}>
             {/* Title Banner spanning the full table width */}
             <tr>

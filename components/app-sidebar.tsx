@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -45,6 +44,7 @@ import {
 } from "@/components/ui/popover";
 
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 
 type AppSidebarProps = {
   userEmail: string;
@@ -123,34 +123,7 @@ export function AppSidebar({
   }
 
   return (
-    <Sidebar collapsible="icon">
-      {/* Branding */}
-      <SidebarHeader>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              size="lg"
-              render={<Link href="/dashboard/panel" />}
-              tooltip="Indirex"
-            >
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#0F111A] border border-[#232738] p-1.5 shadow-sm">
-                <Image src="/indirex-icon.svg" alt="Indirex" width={24} height={24} className="object-contain" />
-              </div>
-
-              <div className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-semibold tracking-wide">
-                  Indirex
-                </span>
-
-                <span className="truncate text-xs text-muted-foreground">
-                  Household Panel
-                </span>
-              </div>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarHeader>
-
+    <Sidebar collapsible="offcanvas" className="top-14 h-[calc(100svh-3.5rem)]">
       {/* Navigation */}
       <SidebarContent>
         <SidebarGroup>
@@ -262,15 +235,22 @@ export function AppSidebar({
                   {initials || <UserRound className="size-4" />}
                 </div>
 
-                <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-semibold">
-                    {userName}
-                  </span>
+                {userEmail ? (
+                  <div className="grid flex-1 text-left text-sm leading-tight">
+                    <span className="truncate font-semibold">
+                      {userName}
+                    </span>
 
-                  <span className="truncate text-xs font-medium text-muted-foreground">
-                    {roleInfo.label}
-                  </span>
-                </div>
+                    <span className="truncate text-xs font-medium text-muted-foreground">
+                      {roleInfo.label}
+                    </span>
+                  </div>
+                ) : (
+                  <div className="grid flex-1 gap-1.5">
+                    <Skeleton className="h-3.5 w-24" />
+                    <Skeleton className="h-3 w-16" />
+                  </div>
+                )}
 
                 <ChevronUp className="ml-auto size-4" />
               </PopoverTrigger>

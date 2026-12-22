@@ -25,6 +25,8 @@ import {
   Pie,
   Cell,
 } from "recharts";
+import { RefreshControl } from "@/components/refresh-control";
+import { DemographicsSkeleton } from "@/components/skeletons";
 import { api } from "@/lib/api";
 import {
   Card,
@@ -100,13 +102,17 @@ export default function DemographicsPage() {
   const [tablePage, setTablePage] = useState(1);
   const PAGE_SIZE = 25;
 
-  const loadDemographics = async () => {
+  const loadDemographics = async (silent = false) => {
     try {
-      setLoading(true);
-      setError(null);
+      if (!silent) {
+        setLoading(true);
+        setError(null);
+      }
       const res = await api.getPanelDemographics();
       setData(res);
+      setError(null);
     } catch (err: unknown) {
+      if (silent) throw err;
       const msg = err instanceof Error ? err.message : "Failed to load demographics";
       setError(msg);
     } finally {
@@ -163,11 +169,38 @@ export default function DemographicsPage() {
     return data.by_region.map((r) => r.region).sort();
   }, [data]);
 
+  const pageHeader = (
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b pb-4">
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            Age & Gender Demographics
+          </h1>
+          <span className="rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+            PRODUCTION Only
+          </span>
+        </div>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Standard population telemetry, age bracket distributions (1-14, 15-30, 30-39, 40-49, 50-60, 60+), and gender balance.
+        </p>
+      </div>
+
+      <div className="flex shrink-0 items-center gap-2.5">
+        <RefreshControl
+          id="demographics"
+          onRefresh={loadDemographics}
+          loading={loading}
+          label="Refresh Data"
+        />
+      </div>
+    </div>
+  );
+
   if (loading) {
     return (
-      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3">
-        <RefreshCw className="size-8 animate-spin text-primary" />
-        <p className="text-sm font-medium text-muted-foreground">Loading demographic analytics from RDS...</p>
+      <div className="space-y-6 pb-12 font-sans">
+        {pageHeader}
+        <DemographicsSkeleton />
       </div>
     );
   }
@@ -179,7 +212,7 @@ export default function DemographicsPage() {
           <p className="text-sm font-semibold text-destructive">Failed to load demographics data</p>
           <p className="text-xs text-muted-foreground mt-1">{error || "No data returned"}</p>
           <button
-            onClick={loadDemographics}
+            onClick={() => void loadDemographics()}
             className="mt-4 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground shadow hover:opacity-90"
           >
             <RefreshCw className="size-3.5" /> Retry
@@ -191,33 +224,7 @@ export default function DemographicsPage() {
 
   return (
     <div className="space-y-6 pb-12 font-sans">
-      {/* ─── Page Header ─────────────────────────────────────────── */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b pb-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-              Age & Gender Demographics
-            </h1>
-            <span className="rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-              PRODUCTION Only
-            </span>
-          </div>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Standard population telemetry, age bracket distributions (1-14, 15-30, 30-39, 40-49, 50-60, 60+), and gender balance.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          <button
-            onClick={loadDemographics}
-            disabled={loading}
-            className="inline-flex items-center gap-2 rounded-lg border bg-card px-3.5 py-2 text-xs font-semibold text-card-foreground shadow-sm hover:bg-accent transition-colors"
-          >
-            <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} />
-            Refresh Data
-          </button>
-        </div>
-      </div>
+      {pageHeader}
 
       {/* ─── Section 1: Compact Stat Cards (Clean Executive Palette) ── */}
       <div className="flex flex-wrap items-center gap-3">

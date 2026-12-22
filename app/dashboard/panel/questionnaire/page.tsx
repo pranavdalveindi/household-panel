@@ -20,6 +20,8 @@ import {
   X,
   ArrowLeftRight,
 } from "lucide-react";
+import { FormSkeleton } from "@/components/skeletons";
+import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import {
   Card,
@@ -576,8 +578,14 @@ export default function ManageHouseholdPage() {
             </div>
 
             {loadingHhids ? (
-              <div className="flex items-center justify-center py-8">
-                <Loader2 className="size-5 animate-spin text-muted-foreground" />
+              <div
+                role="status"
+                aria-label="Loading households"
+                className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8"
+              >
+                {Array.from({ length: 40 }, (_, i) => (
+                  <Skeleton key={i} className="h-[34px]" />
+                ))}
               </div>
             ) : filteredHhids.length === 0 ? (
               <p className="py-6 text-center text-sm text-muted-foreground">
@@ -609,11 +617,7 @@ export default function ManageHouseholdPage() {
       {selectedHhid && (
         <>
           {loadingData ? (
-            <Card>
-              <CardContent className="flex items-center justify-center py-20">
-                <Loader2 className="size-6 animate-spin text-muted-foreground" />
-              </CardContent>
-            </Card>
+            <FormSkeleton />
           ) : error ? (
             <Card>
               <CardContent className="flex flex-col items-center justify-center gap-2 py-16 text-destructive">
